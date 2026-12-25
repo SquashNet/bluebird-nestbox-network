@@ -11,7 +11,7 @@
 - Short sentences and plain words. Explain a technical word where it first appears. No long dashes.
 - Dates are in New York time.
 - Box numbers were reused, so name a box by its number and year where it matters, such as box 3 (2025).
-- Everybody's work carries their name.
+- Everybody's work carries their name: the first name and the first letter of the last name, such as Koray K.
 
 ## A new test result
 

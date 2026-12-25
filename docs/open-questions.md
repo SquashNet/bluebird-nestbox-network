@@ -54,7 +54,7 @@ These ran on real Pis. If somebody has notes or pictures, they belong in the [re
 7. What came of the separate ticket about the Pi's IP address and SSH?
 8. Which rules apply to a LoRaWAN gateway or a radio bridge on a building, and who approves the mounting?
 
-## Questions for Sila Inanoglu
+## Questions for Sila
 
 1. Which boxes get the 50 cameras in April, and how high off the ground are they?
 2. Which account should the videos go to?

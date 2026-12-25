@@ -4,23 +4,23 @@ What was decided and why, oldest first. The comparisons behind the bigger choice
 
 | Date (2026) | Decision | Why | Who |
 | --- | --- | --- | --- |
-| Oct 21 | Use the WiFi that is already there | A new outdoor access point costs over $2,000 and takes 90 days ([ITS](uconn-network.md#what-its-told-us)) | Koray Kavgaci, Dr. Wang |
-| Oct 21 | No encryption of our own | The video is not confidential | Koray Kavgaci |
-| Oct 22 | Raspberry Pi OS Lite, 32-bit | The smallest system that fully supports the camera, and the lab's cameras are 32-bit too ([compared](options-considered.md#operating-system)) | Koray Kavgaci |
-| Oct 22 | Each Pi has its own open hotspot and an SSH password login | Any team laptop can connect at the box. To look at again [before the cameras go out](open-questions.md#before-the-cameras-go-out) | Koray Kavgaci |
+| Oct 21 | Use the WiFi that is already there | A new outdoor access point costs over $2,000 and takes 90 days ([ITS](uconn-network.md#what-its-told-us)) | Koray K., Dr. Bing W. |
+| Oct 21 | No encryption of our own | The video is not confidential | Koray K. |
+| Oct 22 | Raspberry Pi OS Lite, 32-bit | The smallest system that fully supports the camera, and the lab's cameras are 32-bit too ([compared](options-considered.md#operating-system)) | Koray K. |
+| Oct 22 | Each Pi has its own open hotspot and an SSH password login | Any team laptop can connect at the box. To look at again [before the cameras go out](open-questions.md#before-the-cameras-go-out) | Koray K. |
 | Oct 22 | Field routine: wake, record files of 1 hour, upload, power off | The battery is only used while there is work to do | Team |
 | Oct 22 | Upload to OneDrive with [rclone](runbook.md#sign-in-to-the-cloud-account) | There was no lab server | Team |
-| Oct 25 | [Wake circuit](../src/wake-circuit/): an ATtiny85 chip and a DS3231 clock | It wakes the Pi on time and sets its clock without WiFi ([compared](options-considered.md#wake-circuit)) | Moses Calderon, Lance Miller |
+| Oct 25 | [Wake circuit](../src/wake-circuit/): an ATtiny85 chip and a DS3231 clock | It wakes the Pi on time and sets its clock without WiFi ([compared](options-considered.md#wake-circuit)) | Moses C., Lance M. |
 | Oct 25 | Start with Science 1, the cemetery boxes and the Depot | The team would work there first ([sites](uconn-network.md#the-sites)) | Team |
-| Oct 26 | Test a relay: one camera shares its connection | It can help several boxes and costs nothing ([compared](options-considered.md#relay)) | Koray Kavgaci |
-| Oct 26 | No WiFi adapters with antennas for now | About $2,450 for 50 boxes ([compared](options-considered.md#usb-wifi-adapter)) | Koray Kavgaci |
-| Oct 29 | Measure speed with `curl` and Cloudflare's servers | The tool from fast.com needs a 64-bit system | Koray Kavgaci |
-| Nov 3 | No Bluetooth, sound, Raspberry Pi Connect or OpenCV, and New York time on every Pi | Less power, less software, and clocks that agree | Koray Kavgaci |
-| Nov 4 | The cameras use UCONN-GUEST | A Pi can be registered there. UCONN-SECURE needs a person's login ([rules](uconn-network.md#rules-that-shape-the-design)) | Koray Kavgaci |
-| Nov 10 | The relay's network is WPA2 only | With WPA3 also on, the other Pi could not join ([test](results/2026-11-04-relay-at-a-desk.md)) | Koray Kavgaci |
-| Nov 17 | LoRaWAN and Wi-Fi HaLow stay research | Too costly for every box, and LoRa cannot carry video ([compared](options-considered.md#lora)) | Koray Kavgaci |
+| Oct 26 | Test a relay: one camera shares its connection | It can help several boxes and costs nothing ([compared](options-considered.md#relay)) | Koray K. |
+| Oct 26 | No WiFi adapters with antennas for now | About $2,450 for 50 boxes ([compared](options-considered.md#usb-wifi-adapter)) | Koray K. |
+| Oct 29 | Measure speed with `curl` and Cloudflare's servers | The tool from fast.com needs a 64-bit system | Koray K. |
+| Nov 3 | No Bluetooth, sound, Raspberry Pi Connect or OpenCV, and New York time on every Pi | Less power, less software, and clocks that agree | Koray K. |
+| Nov 4 | The cameras use UCONN-GUEST | A Pi can be registered there. UCONN-SECURE needs a person's login ([rules](uconn-network.md#rules-that-shape-the-design)) | Koray K. |
+| Nov 10 | The relay's network is WPA2 only | With WPA3 also on, the other Pi could not join ([test](results/2026-11-04-relay-at-a-desk.md)) | Koray K. |
+| Nov 17 | LoRaWAN and Wi-Fi HaLow stay research | Too costly for every box, and LoRa cannot carry video ([compared](options-considered.md#lora)) | Koray K. |
 | Dec 4 | The relay may use UCONN-GUEST | The video is not confidential, and one camera may share with another ([rules](uconn-network.md#rules-that-shape-the-design)) | UConn ITS |
-| Dec 16 | The demo runs on camera10 and camera11 and uploads to Dropbox. Both Pis connect by themselves at power on | camera14's camera [gave no picture](results/2026-12-16-camera14-camera-check.md), and nobody should have to log in first ([demo](final-demo.md)) | Koray Kavgaci |
+| Dec 16 | The demo runs on camera10 and camera11 and uploads to Dropbox. Both Pis connect by themselves at power on | camera14's camera [gave no picture](results/2026-12-16-camera14-camera-check.md), and nobody should have to log in first ([demo](final-demo.md)) | Koray K. |
 | Dec | LoRa boards for status messages in the spring | A camera that cannot upload can still say that it is alive ([LoRa](lora.md)) | Team |
 
 The "$10 per box" in older notes was only a working number. Since December 2, a part can be bought if it is really needed.

@@ -1,6 +1,6 @@
 # UConn's network: rules and coverage
 
-What UConn's WiFi allows, and which nest boxes it reaches. The rules come from UConn's own pages and from UConn ITS, its IT department, on the support ticket that Anthony Lessor opened.
+What UConn's WiFi allows, and which nest boxes it reaches. The rules come from UConn's own pages and from UConn ITS, its IT department, on the support ticket that Anthony L. opened.
 
 ## Rules that shape the design
 

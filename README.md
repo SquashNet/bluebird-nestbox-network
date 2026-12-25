@@ -6,7 +6,7 @@ Raspberry Pi cameras inside bluebird nest boxes at UConn: getting them online, a
 
 ## What it is
 
-Dr. Sarah Knutie's lab studies the parasites in bluebird nests. Each camera is a Raspberry Pi Zero 2 W, a small computer that records about 7 GB of video a day (computed). Two things are hard in the field, so the project has two parts:
+Dr. Sarah K.'s lab studies the parasites in bluebird nests. Each camera is a Raspberry Pi Zero 2 W, a small computer that records about 7 GB of video a day (computed). Two things are hard in the field, so the project has two parts:
 
 1. **The relay, for the internet.** Many nest boxes are out of reach of UConn's WiFi, so the video stays on the memory card. A camera that has WiFi shares it with one that has none.
 2. **The wake circuit, for the battery.** A camera runs for 2 to 3 days on its solar power bank, and changing batteries is a lot of work ([the lab's goals](reference/Project_Outline.md)). So a camera should be off at night: a small chip and a clock turn it back on in the morning.
@@ -70,12 +70,12 @@ The [full list](docs/open-questions.md) also has what we want to ask UConn and t
 
 | Who | What they did |
 | --- | --- |
-| Koray Kavgaci | Networking: the relay, remote commands, speed tests and uploads. Keeps this repo |
-| Anthony Lessor | Connectivity: the request to UConn's IT department, device registration, and research on LoRa modules, remote control and live video |
-| Moses Calderon | Wake circuit: the ATtiny85 and the DS3231 clock |
-| Lance Miller | Team leader. Wake circuit and wiring |
-| Sila Inanoglu | Sponsor, Knutie lab: the cameras, their recording scripts, and the fly detection model |
-| Dr. Bing Wang | Faculty advisor |
+| Koray K. | Networking: the relay, remote commands, speed tests and uploads. Keeps this repo |
+| Anthony L. | Connectivity: the request to UConn's IT department, device registration, and research on LoRa modules, remote control and live video |
+| Moses C. | Wake circuit: the ATtiny85 and the DS3231 clock |
+| Lance M. | Team leader. Wake circuit and wiring |
+| Sila I. | Sponsor, Dr. Sarah K.'s lab: the cameras, their recording scripts, and the fly detection model |
+| Dr. Bing W. | Faculty advisor |
 
 ## Folders
 

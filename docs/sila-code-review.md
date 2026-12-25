@@ -1,6 +1,6 @@
 # Review of the lab's recording code
 
-What Sila Inanoglu's recording scripts and timers do, compared with what the lab's guide says they should do. The files themselves are unchanged, in [reference](../reference/). Koray Kavgaci read the code on October 6 and November 3, 2026. Nothing was run, so the notes marked "uncertain" need a Pi to confirm.
+What Sila I.'s recording scripts and timers do, compared with what the lab's guide says they should do. The files themselves are unchanged, in [reference](../reference/). Koray K. read the code on October 6 and November 3, 2026. Nothing was run, so the notes marked "uncertain" need a Pi to confirm.
 
 ## How the lab's cameras work
 
@@ -28,4 +28,4 @@ Smaller notes:
 - All paths are fixed to camera 11, so each camera needs its own copy of the script.
 - The guide says the Zero 2 W can only run a 32-bit system. It can run 64-bit too; we use 32-bit because the lab's cameras do.
 
-The questions that are left are in [open-questions.md](open-questions.md#questions-for-sila-inanoglu).
+The questions that are left are in [open-questions.md](open-questions.md#questions-for-sila).

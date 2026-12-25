@@ -1,6 +1,6 @@
 # Files from the lab
 
-Sila Inanoglu's own files, shared with the team in fall 2026. They are kept as received, apart from what was taken out for privacy: passwords, email addresses, private links, a username, and three sections of the outline. What the code really does is in the [review](../docs/sila-code-review.md).
+Sila I.'s own files, shared with the team in fall 2026. They are kept as received, apart from what was taken out for privacy: passwords, email addresses, private links, a username, and three sections of the outline. What the code really does is in the [review](../docs/sila-code-review.md).
 
 | File | What it is |
 | --- | --- |

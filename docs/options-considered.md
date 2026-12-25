@@ -46,7 +46,7 @@ A radio signal that travels far on little power. How to set it up: [lora.md](lor
 | Board | Price | Notes |
 | --- | --- | --- |
 | LilyGO T-Beam | about $46 | LoRa, GPS and a battery holder in one, on USB. **The team has these** |
-| REYAX RYLR998 | about $12 | The cheapest for 50 boxes, up to 240 bytes a message. Found by Anthony Lessor ([tutorial](https://shillehtek.com/blogs/news/raspberry-pi-pico-w-lora-sender-receiver-system)) |
+| REYAX RYLR998 | about $12 | The cheapest for 50 boxes, up to 240 bytes a message. Found by Anthony L. ([tutorial](https://shillehtek.com/blogs/news/raspberry-pi-pico-w-lora-sender-receiver-system)) |
 | RFM95W | about $20 | A bare radio, more wiring and code |
 | Wio-E5 mini | [$21.90](https://www.digikey.com/en/products/detail/seeed-technology-co-ltd/113990939/13926228) | For LoRaWAN, so it needs a gateway too, about $146 |
 
@@ -104,7 +104,7 @@ WiFi on 902 to 928 MHz: slower than normal WiFi, but it reaches farther. The low
 
 ## Remote control and live video
 
-Researched by Anthony Lessor in November.
+Researched by Anthony L. in November.
 
 | Idea | At the box, on the Pi's hotspot | From anywhere, on UCONN-GUEST |
 | --- | --- | --- |

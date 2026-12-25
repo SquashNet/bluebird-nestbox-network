@@ -1,6 +1,6 @@
 # Wake circuit: ATtiny85 and DS3231
 
-By **Moses Calderon and Lance Miller**. It turns a camera back on in the morning after the Pi has shut itself down for the night.
+By **Moses C. and Lance M.** It turns a camera back on in the morning after the Pi has shut itself down for the night.
 
 A Raspberry Pi can shut down but cannot start itself again. So a small chip that uses almost no power (the ATtiny85) stays awake for it, and a clock with its own coin cell (the DS3231) keeps the time, even with no WiFi.
 
@@ -161,4 +161,4 @@ Without this circuit, a Pi that only stops recording from 20:30 to 05:00 still u
 
 **Parts:** about $1 for an ATtiny85 and $14 for five DS3231 boards, so about $4 for each camera, plus the resistor, capacitor and wires. Some DS3231 boards try to charge their coin cell. For a normal CR2032 cell, remove the charging resistor or diode first ([Arduino forum](https://forum.arduino.cc/t/zs-042-ds3231-rtc-module/268862/1)).
 
-The idea comes from the [Solar Powered Squirrel Kam](https://www.hackster.io/reichley/solar-powered-squirrel-kam-pi-zero-w-updated-797db4), which Sila Inanoglu shared.
+The idea comes from the [Solar Powered Squirrel Kam](https://www.hackster.io/reichley/solar-powered-squirrel-kam-pi-zero-w-updated-797db4), which Sila I. shared.
