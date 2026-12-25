@@ -40,6 +40,7 @@ These ran on real Pis. If somebody has notes or pictures, they belong in the [re
 - **The video upload to OneDrive:** the day, the size of the file and how long it took.
 - **The live demo on December 17:** the speeds that were shown.
 - **One Pi's hotspot in late November:** how far it reached.
+- **The wake circuit's parts on a real Pi:** the days of the [tests](../src/wake-circuit/README.md#what-was-checked), and whether the real chip copied the Pi's signal.
 - **The speeds of October 29:** they look like link rates. The original file is on camera14 ([why](results/2026-10-29-uconn-guest-speed.md)).
 
 ## Questions for UConn ITS

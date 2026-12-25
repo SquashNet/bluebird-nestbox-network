@@ -25,4 +25,4 @@ Fall 2026, oldest first. Koray Kavgaci did the work unless a name is given. "On 
 | By mid Dec | The relay ran between boxes 3 and 20, about 150 feet (46 m) apart, and a Pi uploaded video to OneDrive (on a Pi) | [Paper 3](papers/paper3-project-documentation.pdf) |
 | Dec 16 | Set up the demo on camera10 and camera11 (on a Pi) | [Result](results/2026-12-16-demo-setup.md) |
 | Dec 17 | The live demo worked: relay, speed test, remote commands and a video upload to Dropbox (on a Pi) | [Demo](final-demo.md) |
-| Late Dec | Ran the scripts on virtual Pis and fixed six problems. Added a LoRa script and the team's wake circuit code. Neither has run on a real board yet | [Tests](../tests/) |
+| Late Dec | Ran the scripts on virtual Pis and fixed six problems. Added a LoRa script and the team's wake circuit code. LoRa and the wake-up have not run on real boards yet | [Tests](../tests/) |

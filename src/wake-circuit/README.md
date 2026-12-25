@@ -4,13 +4,15 @@ By **Moses Calderon and Lance Miller**. It turns a camera back on in the morning
 
 A Raspberry Pi can shut down but cannot start itself again. So a small chip that uses almost no power (the ATtiny85) stays awake for it, and a clock with its own coin cell (the DS3231) keeps the time, even with no WiFi.
 
-**Status:** the code is tested in a simulator. In this form it has not run on the circuit yet. The [open points](#open-points) need a board.
+![Before the Pi shuts down, it tells the clock when to wake it. The chip asks the clock every 8 seconds whether it is time, and then starts the Pi](../../docs/wake-circuit.svg)
+
+**Status:** the clock and the chip were tested with a real Pi, one at a time. The wake-up itself has only run in a simulator. The [open points](#open-points) need the real circuit.
 
 ## How it works
 
 1. Before the Pi shuts down, `rtc_alarm.py 6 30` writes the wake time into the clock.
 2. The Pi shuts down, and its pin GPIO26 goes low.
-3. Every 8 seconds the ATtiny85 looks at that pin. High means that the Pi is running. Low means that it is off, so the ATtiny85 asks the clock whether the alarm has gone off.
+3. Every 8 seconds the ATtiny85 looks at that pin. High means that the Pi is running. Low means that it is off, so the ATtiny85 asks the clock whether the alarm has gone off. (The team lists the alarm pin of its clock board, INT/SQW, as a limit. So the chip asks instead.)
 4. If it has, the ATtiny85 pulls the pin GPIO3 low for 0.3 seconds. That starts a Pi that is shut down.
 5. After the start, `rtc_alarm.py clear` clears the alarm, so that it does not wake the Pi again after the next shutdown.
 
@@ -21,21 +23,23 @@ A Raspberry Pi can shut down but cannot start itself again. So a small chip that
 | `main.c` | The program on the ATtiny85 |
 | `rtc_alarm.py` | Runs on the Pi and sets or clears the wake time. It takes local time and handles daylight saving |
 | `connection_test.py` | Runs on the Pi and prints a line while something drives GPIO26 high, to check that wire. Take the line `gpio=26=op,dh` out of `config.txt` while you use it |
+| `LED_pi.py` and `LED_attiny.c` | Check the same wire the other way: the Pi switches GPIO26 on and off every second, and the chip copies it to leg 6. Typed from the team's slides |
 
 ## Wiring
 
-Everything runs on 3.3 V. The Pi's pins are not made for 5 V.
+From the team's drawing and breadboard map, checked against `main.c`. Everything runs on 3.3 V. The Pi's pins are not made for 5 V.
 
-| Line | Raspberry Pi | DS3231 | ATtiny85 |
-| --- | --- | --- | --- |
-| 3.3 V | pin 1 | + | leg 8 |
-| Ground | pin 6 | - | leg 4 |
-| Data (SDA) | pin 3 (GPIO2) | D | leg 5 (PB0) |
-| Clock (SCL) and wake | pin 5 (GPIO3) | C | leg 7 (PB2) |
-| "The Pi is running" | pin 37 (GPIO26) | | leg 2 (PB3) |
-| Reset | | | leg 1, through a 10 kΩ resistor to 3.3 V |
+| Line | Raspberry Pi | DS3231 | ATtiny85 | To flash: Pi pin |
+| --- | --- | --- | --- | --- |
+| 3.3 V | pin 1 | + | leg 8 | |
+| Ground | pin 6 | - | leg 4 | |
+| Data (SDA) | pin 3 (GPIO2) | D | leg 5 (PB0) | 19 instead of 3 |
+| Clock (SCL) and wake | pin 5 (GPIO3) | C | leg 7 (PB2) | 23 instead of 5 |
+| "The Pi is running" | pin 37 (GPIO26) | | leg 2 (PB3) | |
+| Reset | | | leg 1, through a 10 kΩ resistor to 3.3 V | add 22 |
+| Only to flash | | | leg 6 (PB1) | add 21 |
 
-Put a 0.1 µF capacitor between legs 8 and 4, close to the chip. The DS3231's + goes straight to 3.3 V, not through the resistor. This follows the drawing in the team's slides and the pins in `main.c`.
+On the breadboard, the chip sits across the middle gap in rows 1 to 4, with leg 1 in row 1 on the left. Each wire goes into the row of its leg. The rails carry 3.3 V and ground, with a 0.1 µF capacitor between them, close to the chip. The DS3231's + goes straight to 3.3 V, not through the resistor.
 
 ## Set up the Pi
 
@@ -53,7 +57,16 @@ Put a 0.1 µF capacitor between legs 8 and 4, close to the chip. The DS3231's + 
    gpio=26=op,dh
    ```
 
-3. Copy `rtc_alarm.py` to the Pi. The library it needs is already on Raspberry Pi OS Lite. The first line sets the next 6:30 as the wake time and shuts down. The second is for after every start:
+3. Check that the Pi finds the clock. Its address is 68:
+
+   ```bash
+   sudo apt install -y i2c-tools
+   sudo i2cdetect -y 1
+   ```
+
+   `UU` in that place is right: the system uses the clock. `68` means that the clock answers, but the first line of step 2 is missing. `--` means that nothing answers: check the wires.
+
+4. Copy `rtc_alarm.py` to the Pi. The library it needs is already on Raspberry Pi OS Lite. The first line sets the next 6:30 as the wake time and shuts down. The second is for after every start:
 
    ```bash
    python3 rtc_alarm.py 6 30 && sudo poweroff
@@ -64,20 +77,59 @@ The Pi takes its time from the clock at every start, and corrects the clock whil
 
 ## Put the program on the ATtiny85
 
-On a computer with `gcc-avr`, `avr-libc` and `avrdude`. Change `usbasp` to the programmer you have:
+A Pi can do this, with no other programmer:
 
-```bash
-avr-gcc -mmcu=attiny85 -Os -o main.elf main.c
-avr-objcopy -O ihex main.elf main.hex
-avrdude -c usbasp -p t85 -U flash:w:main.hex
-```
+1. Shut the Pi down and unplug it. Change the wires as in the last column of the [wiring table](#wiring), and start the Pi again.
+2. Turn on SPI, the bus for this job, and install the tools:
 
-The first two commands were run for this page. The third needs a programmer and a chip.
+   ```bash
+   sudo raspi-config nonint do_spi 0
+   sudo apt install -y gcc-avr avr-libc avrdude
+   ```
+
+3. Build `main.c` (or the test, `LED_attiny.c`) and put it on the chip:
+
+   ```bash
+   avr-gcc -mmcu=attiny85 -Os -o main.elf main.c
+   avr-objcopy -O ihex main.elf main.hex
+   sudo avrdude -c linuxspi -P /dev/spidev0.0:/dev/gpiochip0 -p t85 -U flash:w:main.hex
+   ```
+
+4. Shut the Pi down, unplug it, and put the wires back.
+
+The `avrdude` line fits the team's wires, but it was not tried with a chip yet.
 
 ## What was checked
 
-- **`main.c` in a simulated ATtiny85** with a simulated DS3231: no pulse while the Pi runs or starts. A 0.3 second pulse about every 8 seconds, only when the Pi is off and the alarm has gone off. No pulse if the clock is missing.
-- **`rtc_alarm.py`** with a stand-in for the clock: the right time in winter, in summer and on both days when the clocks change. The values it writes match what `main.c` reads.
+| What | Result | Tried on |
+| --- | --- | --- |
+| The Pi finds the clock | It answers at address 68 | Real Pi (camera15) |
+| The chip gets power | 3.3 V, the normal amount | Real chip |
+| The Pi reads a signal from the chip (`connection_test.py`) | It printed a line each time the chip switched its pin on | Real Pi and chip |
+| The chip reads a signal from the Pi (`LED_pi.py`, `LED_attiny.c`) | It copies the signal. No result from the real chip is noted | Simulator |
+| The chip wakes the Pi (`main.c`) | A 0.3 second pulse about every 8 seconds, only when the Pi is off and the alarm has gone off. No pulse while the Pi runs or starts, or if the clock is missing | Simulator |
+| The alarm is set right (`rtc_alarm.py`) | In winter, in summer and on both days when the clocks change. The values match what `main.c` reads | A stand-in for the clock |
+
+The first three are from the team's slides, which give no dates.
+
+<details>
+<summary><b>Raw output</b></summary>
+
+`sudo i2cdetect -y 1` on camera15:
+
+```text
+     0  1  2  3  4  5  6  7  8  9  a  b  c  d  e  f
+00:                         -- -- -- -- -- -- -- --
+10: -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --
+20: -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --
+30: -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --
+40: -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --
+50: -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --
+60: -- -- -- -- -- -- -- -- 68 -- -- -- -- -- -- --
+70: -- -- -- -- -- -- -- --
+```
+
+</details>
 
 **One change from the first version:** GPIO26 is now high while the Pi runs and low when it is off. Before, it was the other way around, with a setting called `gpio-poweroff`. [Raspberry Pi's notes](https://github.com/raspberrypi/firmware/blob/master/boot/overlays/README) say that this setting "also disables the ability to trigger a boot by driving GPIO3 low", which is how this circuit wakes the Pi.
 
@@ -90,6 +142,8 @@ Try these on the board, in this order:
 3. **Does it wake at the alarm?** Set an alarm 5 minutes ahead and shut down.
 4. **Does the power bank stay on** while the Pi is off? ([test](../../docs/runbook.md#power-bank-auto-off))
 5. **How much does it save?** Measure the current with the Pi off. The Squirrel Kam project saw about 45 mA on an older Zero W that was shut down but still plugged in.
+
+After that, a soldered board replaces the breadboard. The team plans this for winter break.
 
 ## Power numbers
 
