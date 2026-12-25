@@ -1,6 +1,6 @@
 # Options we looked at
 
-What we compared before we chose. The choices are in [decisions](decisions.md). Prices are from October to December 2026 and change often.
+What we compared before we chose. The choices are in [decisions](decisions.md). Prices are from October to December 2026 and change often. What one camera costs is in the [runbook](runbook.md#what-you-need).
 
 ## Getting data out of a nest box
 
@@ -134,15 +134,6 @@ Live video uses as much data as uploading, about 450 MB an hour, and keeps the P
 | Witty Pi 4 Mini | Ready made, with its own clock. Too costly for 50 boxes | $24.95 |
 | ATtiny85 and a light sensor | Wakes with daylight, but does not know the time | $12.95 |
 | No circuit, only timers | Recording stops at night, but the Pi stays on and wastes about 4.3 to 5.1 Wh a night | $0 |
-
-## What one camera costs
-
-| Part | Price |
-| --- | --- |
-| Raspberry Pi Zero 2 W | $15 at launch |
-| Camera Module 3 NoIR Wide | [$38.50](https://www.adafruit.com/product/5660) (Dec 16) |
-| Camera cable for the Zero | about $3 to $5 |
-| **Together** | **about $57 to $59**, without the memory card, power bank and box |
 
 ## Related projects
 

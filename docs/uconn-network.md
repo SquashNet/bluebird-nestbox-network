@@ -6,7 +6,7 @@ What UConn's WiFi allows, and which nest boxes it reaches. The rules come from U
 
 | Rule | What it means for a camera |
 | --- | --- |
-| UCONN-SECURE needs a personal NetID login. A device without one is [registered by its MAC address](https://uconn.atlassian.net/wiki/spaces/IKB/pages/10911219993), the hardware address of its WiFi, and joins UCONN-GUEST | Every camera is registered once ([steps](runbook.md#5-register-it-with-uconn)) |
+| UCONN-SECURE needs a personal NetID login. A device without one is [registered by its MAC address](https://uconn.atlassian.net/wiki/spaces/IKB/pages/10911219993), the hardware address of its WiFi, and joins UCONN-GUEST | Every camera is registered once ([steps](runbook.md#6-register-it-with-uconn)) |
 | A registration ends after a year, and a device that is offline for more than 30 days can be removed | Keep a private list of the addresses, and renew them |
 | [UCONN-GUEST](https://uconn.atlassian.net/wiki/spaces/IKB/pages/10726900346) is not encrypted, and FTP is blocked | Upload over HTTPS, as rclone does |
 | Devices on UCONN-GUEST cannot reach each other | A laptop cannot call a camera, so the camera calls out ([remote commands](how-it-works.md#remote-commands)) |

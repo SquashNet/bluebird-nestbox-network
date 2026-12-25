@@ -29,7 +29,7 @@ Our team has not started on this [goal of the lab](../reference/Project_Outline.
 ## Before the cameras go out
 
 - **Join the parts.** A camera's day should run by itself: wake up, record files of 1 hour, upload, set the alarm, shut down. So far each part runs alone, and no program joins them. An idea from October, never tried on a Pi: turn WiFi on only to upload, every 4 hours, with a random delay so that 50 cameras do not upload at once.
-- **Change the shared login password, and give each Pi's hotspot a password** ([commands](runbook.md#4-give-the-pi-its-own-hotspot)). A camera in the field holds the sign-in for the upload account, and it is registered with UConn under a person's name.
+- **Change the shared login password, and give each Pi's hotspot a password** ([commands](runbook.md#5-give-the-pi-its-own-hotspot)). A camera in the field holds the sign-in for the upload account, and it is registered with UConn under a person's name.
 - **Test every power bank for auto-off** ([steps](runbook.md#power-bank-auto-off)). If a bank turns itself off while the Pi sleeps, nothing can wake the Pi. The lab's bank may do that: "Auto Shut-Off" is one of its [listed features](https://thereviewrewind.com/soaraise-solar-power-bank-48000mah-review) (SOARAISE HI-S029, sold as 48,000 mAh). A bank whose output stays on, by its maker's word: the [Voltaic V50](https://voltaicsystems.com/v50/) ($74, not tested by us).
 - **Try the relay's December fixes on a real Pi.** It now follows UConn's WiFi to another channel and comes back after an outage, but only virtual Pis have done that so far.
 
