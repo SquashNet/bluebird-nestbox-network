@@ -38,7 +38,7 @@ UConn's IT department approved the relay on December 4, 2026. The relay, a speed
 | Measure speed, range or battery | [Field tests](docs/field-tests.md) |
 | Understand how it works | [How it works](docs/how-it-works.md) |
 | Show the demo | [Final demo](docs/final-demo.md) |
-| Build the wake circuit | [Wake circuit](src/wake-circuit/README.md) |
+| Build the wake circuit | [Build it](src/wake-circuit/build.md), or first [how it works](src/wake-circuit/README.md) |
 | Connect two Pis with LoRa boards | [LoRa](docs/lora.md) |
 | Know which boxes have WiFi, and UConn's rules | [UConn's network](docs/uconn-network.md) |
 | Know why we chose this | [Decisions](docs/decisions.md) and [other options](docs/options-considered.md) |

@@ -6,11 +6,11 @@ What was decided and why, oldest first. The comparisons behind the bigger choice
 | --- | --- | --- | --- |
 | Oct 21 | Use the WiFi that is already there | A new outdoor access point costs over $2,000 and takes 90 days ([ITS](uconn-network.md#what-its-told-us)) | Koray K., Dr. Bing W. |
 | Oct 21 | No encryption of our own | The video is not confidential | Koray K. |
-| Oct 22 | Raspberry Pi OS Lite, 32-bit | The smallest system that fully supports the camera, and the lab's cameras are 32-bit too ([compared](options-considered.md#operating-system)) | Koray K. |
+| Oct 22 | Raspberry Pi OS Lite, 32-bit | The smallest system that fully supports the camera, and the lab's cameras are 32-bit too ([compared](#operating-system)) | Koray K. |
 | Oct 22 | Each Pi has its own open hotspot and an SSH password login | Any team laptop can connect at the box. To look at again [before the cameras go out](open-questions.md#before-the-cameras-go-out) | Koray K. |
 | Oct 22 | Field routine: wake, record files of 1 hour, upload, power off | The battery is only used while there is work to do | Team |
 | Oct 22 | Upload to OneDrive with [rclone](get-online.md#sign-in-to-the-cloud-account) | There was no lab server | Team |
-| Oct 25 | [Wake circuit](../src/wake-circuit/): an ATtiny85 chip and a DS3231 clock | It should wake the Pi on time, and it keeps the clock right without WiFi ([compared](options-considered.md#wake-circuit)) | Moses C., Lance M. |
+| Oct 25 | [Wake circuit](../src/wake-circuit/): an ATtiny85 chip and a DS3231 clock | It should wake the Pi on time, and it keeps the clock right without WiFi ([compared](#wake-circuit)) | Moses C., Lance M. |
 | Oct 25 | Start with Science 1, the cemetery boxes and the Depot | The team would work there first ([sites](uconn-network.md#the-sites)) | Team |
 | Oct 26 | Test a relay: one camera shares its connection | It can help several boxes and costs nothing ([compared](options-considered.md#relay)) | Koray K. |
 | Oct 26 | No WiFi adapters with antennas for now | About $2,450 for 50 boxes ([compared](options-considered.md#usb-wifi-adapter)) | Koray K. |
@@ -24,3 +24,22 @@ What was decided and why, oldest first. The comparisons behind the bigger choice
 | Dec | LoRa boards for status messages in the spring | A camera that cannot upload can still say that it is alive ([LoRa](lora.md)) | Team |
 
 The "$10 per box" in older notes was only a working number. Since December 2, a part can be bought if it is really needed.
+
+## Operating system
+
+| Option | What we found |
+| --- | --- |
+| **Raspberry Pi OS Lite, 32-bit** (chosen) | No desktop, so it leaves the most of the Pi's 512 MB of memory free. The camera works |
+| Raspberry Pi OS Lite, 64-bit | Also works, but uses more memory for no gain we measured |
+| Raspberry Pi OS with a desktop, 32-bit | What the lab's cameras run. Nobody sees a desktop in a nest box |
+| DietPi | Users reported that the camera was not found without manual changes |
+| motionEyeOS | Last stable release in June 2020, too old for this camera |
+
+## Wake circuit
+
+| Option | What we found | Cost a box |
+| --- | --- | --- |
+| **ATtiny85 chip and DS3231 clock** (chosen) | Should wake the Pi at a set time, so far only in a simulator. Keeps time without WiFi ([wake circuit](../src/wake-circuit/README.md)) | About $4 in parts |
+| Witty Pi 4 Mini | Ready made, with its own clock. Too costly for 50 boxes | $24.95 |
+| ATtiny85 and a light sensor | Wakes with daylight, but does not know the time | $12.95 |
+| No circuit, only timers | Recording stops at night, but the Pi stays on and wastes about 4.3 to 5.1 Wh a night | $0 |

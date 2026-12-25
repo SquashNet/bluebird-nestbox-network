@@ -48,4 +48,4 @@ dBm is the strength of the signal. Closer to 0 is stronger. The building is the 
 
 **The cemetery boxes** (108 to 112, all from 2024) are 94 to 248 m from each other. The nearest outdoor access point is at North Campus dining, 119 to 302 m away. WiFi has not been measured there.
 
-**The Depot** has 42 boxes, about 3 km from Science 1. The ITS map does not cover it, so whether it has outdoor access points is an [open question](open-questions.md#questions-for-uconn-its).
+**The Depot** has 42 boxes, about 3 km from Science 1. The ITS map does not cover it, so whether it has outdoor access points is an [open question](open-questions.md#questions-for-uconns-it-department-its).
