@@ -10,7 +10,7 @@ What was decided and why, oldest first. The comparisons behind the bigger choice
 | Oct 22 | Each Pi has its own open hotspot and an SSH password login | Any team laptop can connect at the box. To look at again [before the cameras go out](open-questions.md#before-the-cameras-go-out) | Koray K. |
 | Oct 22 | Field routine: wake, record files of 1 hour, upload, power off | The battery is only used while there is work to do | Team |
 | Oct 22 | Upload to OneDrive with [rclone](runbook.md#sign-in-to-the-cloud-account) | There was no lab server | Team |
-| Oct 25 | [Wake circuit](../src/wake-circuit/): an ATtiny85 chip and a DS3231 clock | It wakes the Pi on time and sets its clock without WiFi ([compared](options-considered.md#wake-circuit)) | Moses C., Lance M. |
+| Oct 25 | [Wake circuit](../src/wake-circuit/): an ATtiny85 chip and a DS3231 clock | It should wake the Pi on time, and it keeps the clock right without WiFi ([compared](options-considered.md#wake-circuit)) | Moses C., Lance M. |
 | Oct 25 | Start with Science 1, the cemetery boxes and the Depot | The team would work there first ([sites](uconn-network.md#the-sites)) | Team |
 | Oct 26 | Test a relay: one camera shares its connection | It can help several boxes and costs nothing ([compared](options-considered.md#relay)) | Koray K. |
 | Oct 26 | No WiFi adapters with antennas for now | About $2,450 for 50 boxes ([compared](options-considered.md#usb-wifi-adapter)) | Koray K. |

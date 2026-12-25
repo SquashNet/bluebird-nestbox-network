@@ -130,7 +130,7 @@ Live video uses as much data as uploading, about 450 MB an hour, and keeps the P
 
 | Option | What we found | Cost a box |
 | --- | --- | --- |
-| **ATtiny85 and DS3231** (chosen) | The clock wakes the Pi at a set time and keeps time without WiFi ([wake circuit](../src/wake-circuit/)) | About $4 in parts |
+| **ATtiny85 and DS3231** (chosen) | Should wake the Pi at a set time, so far only in a simulator. Keeps time without WiFi ([wake circuit](../src/wake-circuit/)) | About $4 in parts |
 | Witty Pi 4 Mini | Ready made, with its own clock. Too costly for 50 boxes | $24.95 |
 | ATtiny85 and a light sensor | Wakes with daylight, but does not know the time | $12.95 |
 | No circuit, only timers | Recording stops at night, but the Pi stays on and wastes about 4.3 to 5.1 Wh a night | $0 |
