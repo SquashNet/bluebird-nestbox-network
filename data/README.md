@@ -4,7 +4,7 @@ How far each nest box is from the nearest outdoor access point. The result is su
 
 | File | What is in it |
 | --- | --- |
-| [nest_boxes_vs_its_map.csv](nest_boxes_vs_its_map.csv) | All 129 boxes on the lab's map, with their positions. 109 are current and 20 were removed |
+| [nest_boxes_vs_its_map.csv](nest_boxes_vs_its_map.csv) | All 129 boxes in Storrs on the lab's map, with their positions. 109 are current and 20 were removed. The same as on the map on December 25, 2026 |
 | [its_black_symbols.csv](its_black_symbols.csv) | The 24 outdoor access points drawn on the 2024 map from UConn's IT department (ITS) |
 | [coverage_by_box.csv](coverage_by_box.csv) | The distance from each current box to the two nearest access points |
 | [coverage_check.py](coverage_check.py) | Computes the distances and checks them a second way: `python3 -I coverage_check.py` |
