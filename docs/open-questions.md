@@ -4,7 +4,7 @@ What is left to do, to measure and to ask. Last updated in December 2026.
 
 ## Spring list
 
-In this order, from the [project documentation paper](papers/paper3-project-documentation.pdf):
+Mostly the internet side, in this order, from [paper 3](papers/paper3-project-documentation.pdf). The [wake circuit](../src/wake-circuit/README.md#open-points) has its own list.
 
 1. Keep each camera's MAC address (the hardware address of its WiFi) registered with UConn. A registration ends after a year.
 2. Run the relay for several hours. The longest run so far was about an hour.
@@ -16,10 +16,21 @@ In this order, from the [project documentation paper](papers/paper3-project-docu
 8. Measure how long a battery lasts, once the [wake circuit](../src/wake-circuit/) runs on a board.
 9. Replace ntfy.sh with a command channel that only the team can use.
 
+## Goal 2: find the flies
+
+Our team has not started on this [goal of the lab](../reference/Project_Outline.md).
+
+- **What the lab has:** a YOLO model with one class, "fly", trained on UConn's computing cluster ([how](../reference/Inanoglu_YOLO_Object_Detection.md)). It is slow and finds flies where there are none. Another kind of model is fine too.
+- **What is hard:** a fly is only about 20 pixels wide in the 640x480 video (estimated from one picture).
+- **The plan on the team's slides:** a small YOLOv5 model on the Pi, started by motion or only in the daytime.
+- **To decide first:** on the Pi, or on a lab computer after the upload? The Pi has only 512 MB of memory, and every program costs battery. A lab computer can run a bigger model, but then all of the video has to be uploaded.
+- **A simple first step:** a motion filter, such as DVR-Scan in the [PICT guide](https://doi.org/10.1111/2041-210X.13618).
+
 ## Before the cameras go out
 
+- **Join the parts.** A camera's day should run by itself: wake up, record files of 1 hour, upload, set the alarm, shut down. So far each part runs alone, and no program joins them. An idea from October, never tried on a Pi: turn WiFi on only to upload, every 4 hours, with a random delay so that 50 cameras do not upload at once.
 - **Change the shared login password, and give each Pi's hotspot a password** ([commands](runbook.md#4-give-the-pi-its-own-hotspot)). A camera in the field holds the sign-in for the upload account, and it is registered with UConn under a person's name.
-- **Test every power bank for auto-off.** If a bank turns itself off while the Pi sleeps, nothing can wake the Pi.
+- **Test every power bank for auto-off** ([steps](runbook.md#power-bank-auto-off)). If a bank turns itself off while the Pi sleeps, nothing can wake the Pi. A bank whose output stays on, by its maker's word: the [Voltaic V50](https://voltaicsystems.com/v50/) ($74, not tested by us).
 - **Try the relay's December fixes on a real Pi.** It now follows UConn's WiFi to another channel and comes back after an outage, but only virtual Pis have done that so far.
 
 ## Not measured yet
@@ -28,6 +39,7 @@ In this order, from the [project documentation paper](papers/paper3-project-docu
 | --- | --- |
 | The real size of an hour of video (450 MB is computed) | `cam-sizetest` ([steps](runbook.md#video-file-size)) |
 | How long a power bank runs a camera | `runtime-log` ([steps](runbook.md#battery-runtime)) |
+| WiFi at the cemetery boxes and at the Depot | `wifi-survey` ([steps](runbook.md#wifi-at-a-box)). At the Depot, start with boxes 11 and 87 (2025), 42, 48 and 62 (2022) and 85 (2023). Every other box there is within 370 m of one of them (computed) |
 | Upload speed with several cameras at once | `uploadtest` ([steps](runbook.md#upload-speed)) |
 | Current of the Pi while idle, recording and uploading | A USB power meter |
 | How far two LoRa boards reach between boxes | `loralink` ([test plan](lora.md#test-plan)) |
@@ -56,12 +68,15 @@ These ran on real Pis. If somebody has notes or pictures, they belong in the [re
 
 ## Questions for Sila
 
-1. Which boxes get the 50 cameras in April, and how high off the ground are they?
-2. Which account should the videos go to?
-3. How is the video collected today, and how big are the memory cards?
-4. How big is the power bank, and does it turn itself off when the Pi draws almost nothing?
-5. Can we have `lowFrameTest.py`? The cameras' start service runs it, and it is not in the files we were given ([review](sila-code-review.md)).
-6. Is there infrared light in the boxes, and is night footage needed? The egg laying clip is stamped 2:01 AM: was that real, or was the clock wrong?
-7. Which phone carrier has signal at the sites?
+1. Should the cameras record all the time, or only at the hours when flies are active? The first goal asks for continuous video, but a camera that is off saves battery.
+2. Is night footage needed? The egg laying clip is stamped 2:01 AM: was that real, or was the clock wrong?
+3. Which boxes get the 50 cameras in April, and how high off the ground are they?
+4. Which account should the videos go to?
+5. How is the video collected today, and how big are the memory cards?
+6. How big is the power bank, and does it turn itself off when the Pi draws almost nothing?
+7. What happens when a camera "glitches"? The outline says that it happens quite a bit, and we have not looked into it.
+8. Can we have `lowFrameTest.py`? The cameras' start service runs it, and it is not in the files we were given ([review](sila-code-review.md)).
+9. Is there infrared light in the boxes?
+10. Which phone carrier has signal at the sites?
 
 The questions about the wake circuit are on [its own page](../src/wake-circuit/README.md#open-points).
