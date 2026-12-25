@@ -2,7 +2,7 @@
 
 **Question:** Do both Pis install from their memory cards, and does camera10's camera work?
 
-**Answer:** Yes. Both installed, and camera10 recorded **a 3 second clip and a photo**. The relay could not start that evening, because UCONN-GUEST was out of range.
+**Answer:** Yes. Both installed, and camera10 recorded **a 3 second clip and a photo**. The relay could not start that evening, because UConn's guest WiFi, UCONN-GUEST, was out of range.
 
 ## Setup
 

@@ -20,6 +20,8 @@
 | Delay | 10.8 ms | 13.6 ms |
 | Signal | -63 dBm from UConn | -52 dBm from the relay |
 
+dBm is the strength of the signal. Closer to 0 is stronger.
+
 ## What it means
 
 - **Half the speed is what we expected.** The relay has one radio, so every byte goes through the air twice on the same channel.

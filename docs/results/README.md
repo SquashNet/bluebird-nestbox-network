@@ -4,7 +4,7 @@ Every test here ran on real Raspberry Pis. To repeat them, see [relay and comman
 
 | Date (2026) | Question | Answer | Details |
 | --- | --- | --- | --- |
-| Oct 29 | Can the nest boxes at Science 1 use UConn's guest WiFi? | Boxes 3 and 92 can, at -83 and -87 dBm. **Box 20 cannot** | [Page](2026-10-29-uconn-guest-speed.md) |
+| Oct 29 | Can the nest boxes at Science 1 use UConn's guest WiFi? | Boxes 3 and 92 can, with very weak signals (-83 and -87 dBm). **Box 20 cannot** | [Page](2026-10-29-uconn-guest-speed.md) |
 | Nov 4 | Can one radio use a WiFi network and run one at the same time? | Yes, on one shared channel | [Page](2026-11-04-one-radio-two-networks.md) |
 | Nov 4 and 10 | How fast is the link between two Pis on a desk? | **34.2 Mbit/s**, after a fix for the WiFi security | [Page](2026-11-04-relay-at-a-desk.md) |
 | Nov 10 | Can a Pi get online through another Pi and a phone? | Yes, at about 15.8 Mbit/s down and 6.0 up | [Page](2026-11-10-relay-from-a-phone.md) |

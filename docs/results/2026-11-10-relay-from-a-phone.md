@@ -20,6 +20,8 @@
 | Delay | 21.9 ms | 33.2 ms |
 | Signal | -29 dBm from the phone | -20 dBm from the relay |
 
+dBm is the strength of the signal. Closer to 0 is stronger.
+
 ## What it means
 
 - **One Pi can be the internet connection of another.** camera11 had no other way out.

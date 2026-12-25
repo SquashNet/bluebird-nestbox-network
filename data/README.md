@@ -1,6 +1,6 @@
 # Nest boxes and UConn's WiFi
 
-How far each nest box is from the nearest outdoor access point. The result is summarized in [UConn's network](../docs/uconn-network.md#which-boxes-are-near-an-outdoor-access-point).
+Only 5 of the lab's 109 current nest boxes are within 150 m of one of UConn's outdoor WiFi access points, and 51 are not on UConn's map at all. These files show how we know. What it means for the cameras is in [UConn's network](../docs/uconn-network.md#which-boxes-are-near-an-outdoor-access-point).
 
 | File | What is in it |
 | --- | --- |

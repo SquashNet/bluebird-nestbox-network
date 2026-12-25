@@ -1,14 +1,14 @@
 # UConn's network: rules and coverage
 
-What UConn's WiFi allows, and which nest boxes it reaches. The rules come from UConn's own pages and from UConn ITS, its IT department, on the support ticket that Anthony L. opened.
+A camera may use UConn's guest WiFi once it is registered, and since December 4, 2026 it may share that WiFi with another camera. But most nest boxes are out of its reach. The rules come from UConn's own pages, and from its IT department (ITS) on the support ticket that Anthony L. opened. Anthony L. also did the device registration.
 
 ## Rules that shape the design
 
 | Rule | What it means for a camera |
 | --- | --- |
-| UCONN-SECURE needs a personal NetID login. A device without one is [registered by its MAC address](https://uconn.atlassian.net/wiki/spaces/IKB/pages/10911219993), the hardware address of its WiFi, and joins UCONN-GUEST | Every camera is registered once ([steps](runbook.md#6-register-it-with-uconn)) |
+| UCONN-SECURE, the WiFi for students and staff, needs a personal login (NetID). A device without one is [registered by its MAC address](https://uconn.atlassian.net/wiki/spaces/IKB/pages/10911219993), the hardware address of its WiFi, and joins UCONN-GUEST | Every camera is registered once ([steps](runbook.md#6-register-it-with-uconn)) |
 | A registration ends after a year, and a device that is offline for more than 30 days can be removed | Keep a private list of the addresses, and renew them |
-| [UCONN-GUEST](https://uconn.atlassian.net/wiki/spaces/IKB/pages/10726900346) is not encrypted, and FTP is blocked | Upload over HTTPS, as rclone does |
+| [UCONN-GUEST](https://uconn.atlassian.net/wiki/spaces/IKB/pages/10726900346) is not encrypted, and FTP, an old way to copy files, is blocked | Upload over HTTPS, which is encrypted, as our program rclone does |
 | Devices on UCONN-GUEST cannot reach each other | A laptop cannot call a camera, so the camera calls out ([remote commands](how-it-works.md#remote-commands)) |
 | [New wireless access points need approval from ITS](https://policy.uconn.edu/2021/08/30/network-access-policy) | Our relay counts as one. **ITS approved it on December 4, 2026** |
 
@@ -30,7 +30,7 @@ The lab has 109 current boxes in Storrs, and the ITS map shows 24 outdoor access
 | Under 150 m | 5 | 70 to 73 at K Lot, 108 at North Campus |
 | 150 to 285 m | 10 | 19, 74, 90, 109, 111 to 116 |
 | 285 m or more | 43 | Half of all boxes on the map are farther than 472 m |
-| Not on the ITS map | 51 | 42 at the Depot, 9 elsewhere |
+| Not on the ITS map | 51 | 42 at the Depot, a second campus, and 9 elsewhere |
 
 This only says where to measure first. Box 3 is 446 m from the nearest one and still connects. Box numbers were reused, so a box is named by its number and year, such as box 3 (2025).
 

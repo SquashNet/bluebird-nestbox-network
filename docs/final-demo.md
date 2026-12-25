@@ -16,7 +16,7 @@ camera11 plays box 3, which has UConn's WiFi. camera10 plays box 20, which has n
 
 ## Set it up
 
-1. On a Linux or Mac computer, or in WSL on Windows, build the folder that goes on both memory cards. This needs `zip`:
+1. On a Linux or Mac computer, or in WSL, the Linux inside Windows, build the folder that goes on both memory cards. This needs `zip`:
 
    ```bash
    bash src/demo/bundle.sh nestbox-demo.zip
@@ -28,7 +28,7 @@ From then on, both Pis connect by themselves at every power on:
 
 | Pi | What it does |
 | --- | --- |
-| camera11 | After 30 seconds it joins UCONN-GUEST and shares it as `nestrelay` |
+| camera11 | After 30 seconds it joins UCONN-GUEST, UConn's guest WiFi, and shares it as `nestrelay` |
 | camera10 | After 60 seconds it joins `nestrelay` for 8 hours, and waits for remote commands |
 
 ## Run it

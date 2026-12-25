@@ -61,10 +61,10 @@ These ran on real Pis. If somebody has notes or pictures, they belong in the [re
 2. UConn removes devices that are offline for more than 30 days. Can the cameras be exempt?
 3. Does UCONN-GUEST allow a login (SSH) and a file copy (SFTP) to our own server? Is there a limit on speed or time?
 4. May each camera run its own small hotspot on campus for field work?
-5. Are there outdoor access points at the Depot, Spring Valley Farm or Farrell Fields, or new ones near Science 1 since the 2024 map?
-6. Can rclone sign in to a UConn OneDrive account, or does an administrator have to approve it?
+5. Are there outdoor access points at the Depot, Spring Valley Farm or Farrell Fields, or new ones near the building Science 1 since the 2024 map?
+6. Can rclone, our upload program, sign in to a UConn OneDrive account, or does an administrator have to approve it?
 7. What came of the separate ticket about the Pi's IP address and SSH?
-8. Which rules apply to a radio bridge or a LoRa gateway on a building, and who approves it?
+8. Which rules apply to a radio bridge or a LoRa gateway (a receiver) on a building, and who approves it?
 
 ## Questions for Sila
 

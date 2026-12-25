@@ -8,7 +8,7 @@
 
 | Where | Devices | Network |
 | --- | --- | --- |
-| Not noted | camera14 is the relay, camera11 is the camera, and a laptop sends the commands | camera14 on UCONN-GUEST, camera11 only on `nestrelay`, the laptop on another network |
+| Not noted | camera14 is the relay, camera11 is the camera, and a laptop sends the commands | camera14 on UCONN-GUEST, UConn's guest WiFi. camera11 only on `nestrelay`, the relay's own WiFi. The laptop on another network |
 
 ## Results
 

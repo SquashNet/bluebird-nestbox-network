@@ -1,12 +1,12 @@
 # How it works
 
-How the cameras get online, and why it is done this way. The battery side has its own page, the [wake circuit](../src/wake-circuit/README.md). The commands are in [get online](get-online.md), and the measurements in [results](results/).
+A camera that has WiFi shares it with one that has none. And because nothing can call a camera, each one asks the internet for its commands. This page explains both. To do it yourself, see [get online](get-online.md). The battery side has its own page, the [wake circuit](../src/wake-circuit/README.md).
 
 ## The two problems
 
-**1. Most boxes are out of WiFi range** ([what ITS told us](uconn-network.md#what-its-told-us)). The Raspberry Pi Zero 2 W has a small antenna and uses only 2.4 GHz WiFi. UConn's indoor WiFi reaches at most 50 to 100 feet outside a building. So a camera that can join shares its connection with one that cannot. We call that a **relay**.
+**1. Most boxes are out of WiFi range,** says UConn's IT department, ITS ([details](uconn-network.md#what-its-told-us)). The Raspberry Pi Zero 2 W has a small antenna and uses only 2.4 GHz WiFi. UConn's indoor WiFi reaches at most 50 to 100 feet outside a building. So a camera that can join shares its connection with one that cannot. We call that a **relay**.
 
-**2. Nothing can call a camera.** On UCONN-GUEST a Pi sits behind address translation (**NAT**, which lets many devices share one public address), and UConn blocks traffic between devices. So the Pi opens the connection itself and waits for commands on it.
+**2. Nothing can call a camera.** Ours use UCONN-GUEST, the university's WiFi for guests and registered devices. There, many devices share one public address (this is called **NAT**), and UConn blocks traffic between them. So the Pi opens the connection itself and waits for commands on it.
 
 ## The relay
 
@@ -17,7 +17,7 @@ The relay Pi's one radio does two jobs at once. It uses UCONN-GUEST, and it runs
 1. Joins the **uplink**, the network with internet: UCONN-GUEST or a phone's hotspot.
 2. Reads the uplink's channel. One radio can only use one, so `nestrelay` must use the same.
 3. Adds a second, virtual WiFi interface called `uap0`.
-4. Starts `nestrelay` on it, with a WPA2 password, at the address 192.168.77.1. NetworkManager, the program that runs the Pi's networks, gives each camera an address and passes its traffic on.
+4. Starts `nestrelay` on it, with a password, at the address 192.168.77.1. NetworkManager, the program that runs the Pi's networks, gives each camera an address and passes its traffic on.
 5. Checks the internet, then starts a small test server and a log of everybody's signal.
 
 **`relayprobe join`** on the camera joins `nestrelay`, checks in every 5 seconds and logs its signal. When the relay asks for a **spot test**, it measures the signal for 30 seconds and sends data for 5. This needs no internet.
@@ -26,7 +26,7 @@ Both run in the background, because a login over the Pi's own hotspot drops when
 
 ### How fast it is
 
-The camera gets about half of the relay's speed, because every byte goes through the air twice on one channel. On UCONN-GUEST that was 7.6 Mbit/s down and 14.2 up ([results](results/2026-11-11-relay-uconn-guest.md)), so an hour of video (450 MB, computed) uploads in about 4 minutes. The relay also worked between boxes 3 and 20, about 150 feet (46 m) apart.
+The camera gets about half of the relay's speed, because every byte goes through the air twice on one channel. On UCONN-GUEST that was 7.6 Mbit/s down and 14.2 up ([test](results/2026-11-11-relay-uconn-guest.md)), so an hour of video (450 MB, computed) uploads in about 4 minutes. That was one run with a strong signal, and box 3 has a much weaker one. The relay also worked between boxes 3 and 20, about 150 feet (46 m) apart, but [no speed was noted](open-questions.md#numbers-missing-from-this-repo).
 
 ### When something goes wrong
 

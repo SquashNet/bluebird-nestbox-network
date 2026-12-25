@@ -1,6 +1,6 @@
 # How the scripts are tested
 
-Only the last of these three ways says how a real radio behaves.
+The scripts are tested in three ways, and only the last one, on real Pis, says how a real radio behaves.
 
 | Way | What is real | What it shows |
 | --- | --- | --- |
@@ -23,7 +23,7 @@ They never touch the real network. Each test copies a script into a temporary fo
 
 ## Virtual Pis
 
-In December the scripts ran on two virtual Pis with the real Raspberry Pi OS Lite (32-bit) and simulated WiFi radios (`mac80211_hwsim`). A third radio played UCONN-GUEST. This found six errors that the automated tests had missed. All are fixed, and the automated tests now cover them:
+In December the scripts ran on two virtual Pis with the real Raspberry Pi OS Lite (32-bit) and simulated WiFi radios (`mac80211_hwsim`). A third radio played UCONN-GUEST, UConn's guest WiFi. This found six errors that the automated tests had missed. All are fixed, and the automated tests now cover them:
 
 1. The relay did not rejoin UCONN-GUEST after it had been gone for a few minutes.
 2. The relay could not follow UCONN-GUEST to another channel.

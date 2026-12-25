@@ -20,6 +20,8 @@
 | camera11 to camera14 | | **34.2 Mbit/s** |
 | Pings | | 0% lost, 2 ms |
 
+dBm is the strength of the signal. Closer to 0 is stronger.
+
 ## What it means
 
 - **The relay must offer WPA2 only.** NetworkManager, the program that runs the Pi's networks, adds WPA3 unless "protected management frames" (PMF) are off. `nestrelay` now turns them off at every start.

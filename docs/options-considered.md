@@ -95,7 +95,7 @@ WiFi on 902 to 928 MHz is slower than normal WiFi (0.15 to 86.7 Mbit/s) but reac
 
 Researched by Anthony L. in November.
 
-| Idea | At the box, on the Pi's hotspot | From anywhere, on UCONN-GUEST |
+| Idea | At the box, on the Pi's hotspot | From anywhere, on UConn's guest WiFi |
 | --- | --- | --- |
 | SSH, a login to the Pi's command line | Works | No, nothing can connect to the Pi |
 | A small web page on the Pi | Would work | No, for the same reason |

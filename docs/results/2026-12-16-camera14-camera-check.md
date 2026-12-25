@@ -23,7 +23,7 @@
 - **Check the hardware next.** Push the cable in again at both ends, then try another cable, then another camera ([runbook](../runbook.md#if-something-goes-wrong)).
 - **It is a [Camera Module 3](https://www.raspberrypi.com/products/camera-module-3/) NoIR Wide.** It sees infrared light and has a 120 degree view.
 - **Why the first try found nothing is unknown.** The settings file had automatic detection on.
-- **Two things from other Pis that day:** camera10's SSH accepted only a key and no password. On another Pi the camera was busy, because another program was using it. Fixes for both are in the [runbook](../runbook.md#if-something-goes-wrong).
+- **Two things from other Pis that day:** camera10's login over the network (SSH) accepted only a key and no password. On another Pi the camera was busy, because another program was using it. Fixes for both are in the [runbook](../runbook.md#if-something-goes-wrong).
 
 <details>
 <summary><b>Raw output</b></summary>

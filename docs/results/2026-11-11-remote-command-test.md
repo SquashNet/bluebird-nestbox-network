@@ -1,6 +1,6 @@
 # Nov 11, 2026: commands to a Pi from another network
 
-**Question:** UConn blocks connections to a Pi on UCONN-GUEST. Can we still check it and shut it down from somewhere else?
+**Question:** UConn blocks connections to a Pi on UCONN-GUEST, its guest WiFi. Can we still check it and shut it down from somewhere else?
 
 **Answer:** Yes. camera14 answered every command within about **1 second**, and `shutdown` turned it off.
 
@@ -8,7 +8,7 @@
 
 | Where | Devices | Network |
 | --- | --- | --- |
-| On campus, the same morning as [the relay test](2026-11-11-relay-uconn-guest.md) | camera14 and a laptop | camera14 on UCONN-GUEST, the laptop on UCONN-SECURE |
+| On campus, the same morning as [the relay test](2026-11-11-relay-uconn-guest.md) | camera14 and a laptop | camera14 on UCONN-GUEST, the laptop on UCONN-SECURE, the WiFi for students and staff |
 
 ## Results
 
