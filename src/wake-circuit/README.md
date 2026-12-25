@@ -140,7 +140,7 @@ Try these on the board, in this order:
 1. **Does GPIO26 go low after a shutdown?** It should, because the Pi lets go of its pins. Measure pin 37 with a meter.
 2. **Does the Pi stay off when no alarm is set?** The ATtiny85 talks to the clock over the same wire that wakes the Pi, so it might wake the Pi too early. Run `python3 rtc_alarm.py clear`, shut down, and watch for 5 minutes. If the Pi wakes, give the wake signal its own ATtiny85 pin (PB4, leg 3) and move the clock to two other Pi pins.
 3. **Does it wake at the alarm?** Set an alarm 5 minutes ahead and shut down.
-4. **Does the power bank stay on** while the Pi is off? ([test](../../docs/runbook.md#power-bank-auto-off))
+4. **Does the power bank stay on** while the Pi is off? The lab's [may not](../../docs/open-questions.md#before-the-cameras-go-out). This [test](../../docs/runbook.md#power-bank-auto-off) needs no circuit, so it can come first.
 5. **How much does it save?** Measure the current with the Pi off. The Squirrel Kam project saw about 45 mA on an older Zero W that was shut down but still plugged in.
 
 After that, a soldered board replaces the breadboard. The team plans this for winter break.

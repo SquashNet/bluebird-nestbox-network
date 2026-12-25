@@ -55,7 +55,7 @@ UConn's IT department approved the relay on December 4, 2026. The relay, a speed
 
 ## What is next
 
-1. **Battery:** try the whole wake circuit on a real Pi, solder it onto a board, and measure how long a battery lasts.
+1. **Battery:** check that the lab's power bank stays on while a Pi is off, because [it may not](docs/open-questions.md#before-the-cameras-go-out). Then try the whole wake circuit on a real Pi, solder it onto a board, and measure how long a battery lasts.
 2. **Internet:** run the relay for several hours, upload a full day of video, and test LoRa between two nest boxes.
 3. **Together:** write one program for the whole day: wake up, record, upload, shut down. So far each part runs alone.
 4. **Flies:** start on the fly detection.
