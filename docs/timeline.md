@@ -5,13 +5,13 @@ Fall 2026, oldest first. Koray K. did the work unless a name is given. "On a Pi"
 | Date | What happened | Details |
 | --- | --- | --- |
 | Sep 30 | Sila I.'s project outline with the two goals of the lab (last edit) | [Outline](../reference/Project_Outline.md) |
-| Oct 6 | First login to one of the lab's cameras (card SD 14). Read the lab's recording scripts and found six issues | [Review](sila-code-review.md) |
+| Oct 6 | First login to one of the lab's cameras (card SD 14). Read the lab's recording scripts and found several problems | [Review](sila-code-review.md) |
 | Oct 20 to 21 | Joined the same camera to UCONN-GUEST, very slowly (on a Pi) | |
 | Oct 21 | UConn ITS answered Anthony L.'s ticket: a new outdoor access point costs over $2,000 and takes 90 days | [Network](uconn-network.md#what-its-told-us) |
 | Oct 21 | Compared the ITS map with the lab's map: 51 of 109 boxes are not on it | [Data](../data/) |
 | Oct 22 | Set up SD 14 from scratch with Raspberry Pi OS Lite and named it camera14 (on a Pi) | [Runbook](runbook.md) |
-| Oct 25 | The team chose the wake circuit (Moses C. and Lance M.) | [Wake circuit](../src/wake-circuit/) |
 | Oct 24 to 27 | Wrote the first scripts: upload, battery, video size and relay | [Scripts](../src/) |
+| Oct 25 | The team chose the wake circuit (Moses C. and Lance M.) | [Wake circuit](../src/wake-circuit/) |
 | Oct 29 | At Science 1, boxes 3 and 92 joined UCONN-GUEST and box 20 did not (on a Pi) | [Result](results/2026-10-29-uconn-guest-speed.md) |
 | Nov 3 | ITS confirmed what the symbols on its map mean, and how far indoor WiFi reaches | [Network](uconn-network.md#what-its-told-us) |
 | Nov 4 | One radio can do both jobs of a relay, but the first relay test failed (on a Pi) | [Radio](results/2026-11-04-one-radio-two-networks.md), [relay](results/2026-11-04-relay-at-a-desk.md) |
