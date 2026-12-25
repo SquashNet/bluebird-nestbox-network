@@ -1,6 +1,6 @@
 # Why I Did Not Test LoRa: Limits and Best Uses
 
-Nov 30, 2026 · Koray Kavgaci
+Nov 30, 2026 · Koray K.
 
 ## Introduction
 
@@ -12,7 +12,7 @@ The paper has five parts. First, what the network has to carry. Second, what LoR
 
 ## What the network has to carry
 
-Dr. Sarah Knutie's lab studies nest parasites of eastern bluebirds and uses more than 100 nest boxes at UConn each year, with small cameras in the box roofs. Sila Inanoglu of the lab set two goals: keep the cameras recording continuous footage that can be monitored remotely, and build a model that finds flies in that footage so the lab can filter it. The lab needs 50 cameras deployed by April 20, 2027, at sites in Storrs: the Depot campus, Spring Valley student farm, Horsebarn Hill, and Farrell Fields. Fifteen cameras are on hand now.
+Dr. Sarah K.'s lab studies nest parasites of eastern bluebirds and uses more than 100 nest boxes at UConn each year, with small cameras in the box roofs. Sila I. of the lab set two goals: keep the cameras recording continuous footage that can be monitored remotely, and build a model that finds flies in that footage so the lab can filter it. The lab needs 50 cameras deployed by April 20, 2027, at sites in Storrs: the Depot campus, Spring Valley student farm, Horsebarn Hill, and Farrell Fields. Fifteen cameras are on hand now.
 
 Each camera is a Raspberry Pi Zero 2 W with a Camera Module 3 NoIR Wide, running from a solar power bank that lasts about 3 days. The Pi's WiFi works only on 2.4 GHz, and the board has no battery backed clock. The current recording script saves 640 by 480 video, encoded at a target of 1,000,000 bits per second, in one hour files.
 
@@ -24,7 +24,7 @@ That target sets the data volume. I have not measured real file sizes, so the fi
 | One recording day (05:00 to 20:30, 15.5 hours) | about 7 GB | about 350 GB |
 | One day of fly footage only (under 5% of the video) | about 350 MB | about 17.4 GB |
 
-My part of the project is the network. ITS told me that most box locations do not have usable WiFi coverage, and that outdoor access points cost over $2,000 each plus cabling, with a 90 day purchase lead time. Dr. Wang replied to ITS on October 22 that outdoor WiFi is not planned, and that the boxes outside WiFi coverage could use inexpensive cellular hotspots or LoRaWAN. That is how LoRa became a candidate, and it is the question this paper answers.
+My part of the project is the network. ITS told me that most box locations do not have usable WiFi coverage, and that outdoor access points cost over $2,000 each plus cabling, with a 90 day purchase lead time. Dr. Bing W. replied to ITS on October 22 that outdoor WiFi is not planned, and that the boxes outside WiFi coverage could use inexpensive cellular hotspots or LoRaWAN. That is how LoRa became a candidate, and it is the question this paper answers.
 
 ## What LoRa and LoRaWAN are
 
@@ -72,7 +72,7 @@ I had five reasons. The first is the main one, and the others are practical.
 4. **The cost does not fit the budget.** The working budget for anything installed in every box is about $10 per box. The Wio-E5 mini radio board I looked at was $21.90 as of October 22 (not rechecked), so radios alone for 50 boxes would be about $1,095 (computed), more than double the $500 total that the budget allows. The wake up module the team is considering already costs $22.40 per box. A gateway adds about $99 to $139 (the sources I found conflict).
 5. **My time went to the route that can carry video.** About one month of project time was left on October 21, and the deployment deadline is April 20, 2027. My main research question is at Science 1, where two of three outside boxes connect to WiFi and one does not. I want to know whether a connecting box can act as a hotspot for the other. WiFi can move video. The PICT guide, written for an older Pi Zero W, reports a WiFi transfer rate of about 2 MB per second. At that speed a 450 MB hour of video takes about 4 minutes, about 1,280 times faster than the best LoRa rate (computed: 16,000,000 divided by 12,500). I have not measured the Zero 2 W myself.
 
-One gap in this account: I do not have a record of Dr. Wang or the team deciding whether to test LoRa this semester. He suggested LoRaWAN as an option on October 22, and my notes list the question as open.
+One gap in this account: I do not have a record of Dr. Bing W. or the team deciding whether to test LoRa this semester. He suggested LoRaWAN as an option on October 22, and my notes list the question as open.
 
 ### What I did instead
 
@@ -113,7 +113,7 @@ LoRa is not a viable way to get video out of the nest boxes. The best US uplink 
 
 For the boxes outside WiFi coverage, the video options in my notes are collecting the files on a visit, a cellular pocket router, and sending less data by filtering on the Pi. A GL.iNet Puli router costs $129, and an AT&T 15 GB plan at $35 a month covers about 6 weeks of one camera's fly footage (computed: 15 GB divided by 350 MB a day). I have not tested any of these.
 
-LoRa is still worth considering as a status link, because heartbeats and health reports need a few bytes and no video. The cheapest way to find out whether it works at the boxes is a range test with two Wio-E5 mini boards, about $43.80 at the prices I saw on October 22, with no gateway needed. I would ask Dr. Wang first whether his lab already has LoRa gear, and I would run the test only if the team wants a status link. The cost per box is the main obstacle, since one radio board costs more than twice the $10 per box budget.
+LoRa is still worth considering as a status link, because heartbeats and health reports need a few bytes and no video. The cheapest way to find out whether it works at the boxes is a range test with two Wio-E5 mini boards, about $43.80 at the prices I saw on October 22, with no gateway needed. I would ask Dr. Bing W. first whether his lab already has LoRa gear, and I would run the test only if the team wants a status link. The cost per box is the main obstacle, since one radio board costs more than twice the $10 per box budget.
 
 This paper has limits. Every data volume figure assumes the encoder meets its target of 1 megabit per second, which I have not measured. I did not test LoRa, so I make no claim about its range at the box sites. The time and rate figures are calculations from published specifications, before overhead, so real transfers would be slower.
 
@@ -134,6 +134,6 @@ Web pages (opened November 30, 2026, unless noted):
 
 Project documents (no web link):
 
-- Sila Inanoglu, project outline (last edited September 30, 2026), and her recording script.
-- UConn ITS, email of October 21, 2026, and Dr. Bing Wang's reply to ITS of October 22, 2026.
+- Sila I., project outline (last edited September 30, 2026), and her recording script.
+- UConn ITS, email of October 21, 2026, and Dr. Bing W.'s reply to ITS of October 22, 2026.
 - My course profile and parts list, including the prices I recorded on October 22, 2026, which I have not rechecked.
