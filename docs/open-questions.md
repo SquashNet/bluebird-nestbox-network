@@ -21,7 +21,8 @@ Mostly the internet side, in this order, from [paper 3](papers/paper3-project-do
 Our team has not started on this [goal of the lab](../reference/Project_Outline.md).
 
 - **What the lab has:** a YOLO model with one class, "fly", trained on UConn's computing cluster ([how](../reference/Inanoglu_YOLO_Object_Detection.md)). It is slow and finds flies where there are none. Another kind of model is fine too.
-- **What is hard:** a fly is only about 20 pixels wide in the 640x480 video (estimated from one picture).
+- **Why it may be slow:** it is the largest of the five sizes of YOLO26. The smallest is about 23 times faster on a normal processor, but finds less ([the maker's numbers](https://docs.ultralytics.com/models/yolo26/)). The training asks the cluster for one processor core and no graphics card. And the videos may have many more pictures than planned ([why](sila-code-review.md#what-we-found)).
+- **What is hard:** a fly is only about 30 pixels long and 15 wide in the 640x480 video (measured in three pictures of a clip from the lab).
 - **The plan on the team's slides:** a small YOLOv5 model on the Pi, started by motion or only in the daytime.
 - **To decide first:** on the Pi, or on a lab computer after the upload? The Pi has only 512 MB of memory, and every program costs battery. A lab computer can run a bigger model, but then all of the video has to be uploaded.
 - **A simple first step:** a motion filter, such as DVR-Scan in the [PICT guide](https://doi.org/10.1111/2041-210X.13618).
@@ -69,14 +70,12 @@ These ran on real Pis. If somebody has notes or pictures, they belong in the [re
 ## Questions for Sila
 
 1. Should the cameras record all the time, or only at the hours when flies are active? The first goal asks for continuous video, but a camera that is off saves battery.
-2. Is night footage needed? The egg laying clip is stamped 2:01 AM: was that real, or was the clock wrong?
+2. Is there an infrared lamp in the boxes? Without one, night video is black, and nothing is lost if the camera is off at night. The clip of a fly laying eggs, stamped 2:01 AM, was [probably filmed by day](sila-code-review.md#what-we-found).
 3. Which boxes get the 50 cameras in April, and how high off the ground are they?
 4. Which account should the videos go to?
-5. How is the video collected today, and how big are the memory cards?
-6. How big is the power bank, and does it turn itself off when the Pi draws almost nothing?
-7. What happens when a camera "glitches"? The outline says that it happens quite a bit, and we have not looked into it.
-8. Can we have `lowFrameTest.py`? The cameras' start service runs it, and it is not in the files we were given ([review](sila-code-review.md)).
-9. Is there infrared light in the boxes?
-10. Which phone carrier has signal at the sites?
+5. How often is the video collected, and how big are the memory cards?
+6. What happens when a camera "glitches"? The outline says that it happens quite a bit, and we have not looked into it.
+7. Which script do the cameras run? The guide starts `recordingScript.py`, but the service file starts `lowFrameTest.py`, which we do not have.
+8. Which phone carrier has signal at the sites?
 
 The questions about the wake circuit are on [its own page](../src/wake-circuit/README.md#open-points).
