@@ -52,7 +52,7 @@ The board needs no battery, because it runs from the Pi.
    loralink setup
    ```
 
-5. **Run the line it prints on camera11,** all of it, with the quotes. It starts with `loralink setup 'https://meshtastic.org/e/#`. It holds the channel's secret key, so keep it private.
+5. **Run the line it prints on camera11,** all of it, with the quotes. It starts with `loralink setup 'https://meshtastic.org/e/#`. There is no other pairing: this line gives the second board the same band, speed, channel and secret key. So keep it private.
 
 6. **Test the link.** The first command runs on camera11, the second on camera10. `camera11` stands for the name that `hostname` prints on that Pi:
 

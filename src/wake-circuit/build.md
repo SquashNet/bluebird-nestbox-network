@@ -8,7 +8,11 @@ The chip (ATtiny85) costs about $1, and five clock boards (DS3231) about $14. Th
 
 ## Wiring
 
-From the team's drawing and breadboard map, checked against `main.c`. Everything runs on 3.3 V. The Pi's pins are not made for 5 V.
+Everything runs on 3.3 V. The Pi's pins are not made for 5 V.
+
+![Pins 1, 3, 5 and 6 of the Pi go to +, D, C and - of the clock, and to legs 8, 5, 7 and 4 of the chip. Pin 37 goes to leg 2. Leg 1 goes to 3.3 V through a 10 kΩ resistor. A 0.1 µF capacitor sits between 3.3 V and ground](wiring.svg)
+
+A dot means that the lines are connected. The pins are not in their real order. The picture is drawn from the table below, and the table comes from the team's own drawing and breadboard map, checked against `main.c`.
 
 | Line | Raspberry Pi | DS3231 | ATtiny85 | To flash: Pi pin |
 | --- | --- | --- | --- | --- |

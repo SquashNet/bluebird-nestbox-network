@@ -1,114 +1,79 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="730" viewBox="0 0 1500 730" font-family="Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="540" height="506" viewBox="0 0 540 506" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#222">
   <defs>
-    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#222"/>
     </marker>
-    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#2f6db5"/>
     </marker>
   </defs>
-  <rect width="1500" height="730" fill="#ffffff"/>
+  <rect width="540" height="506" fill="#ffffff"/>
+  <g text-anchor="middle">
+    <!-- left column: from the camera to the internet -->
+    <rect x="12" y="10" width="230" height="80" rx="10" fill="#f2f2f2" stroke="#555" stroke-width="2"/>
+    <text x="127" y="36" font-size="18" font-weight="bold">camera10</text>
+    <text x="127" y="58">plays box 20, which has</text>
+    <text x="127" y="78">no WiFi of its own</text>
 
-  <text x="30" y="36" font-size="15" font-weight="bold" fill="#444">AT THE NEST BOXES (the demo plays Science 1: box 3 relays for box 20, about 46 m apart)</text>
-  <text x="1000" y="64" font-size="15" font-weight="bold" fill="#444">UCONN NETWORK AND INTERNET</text>
+    <rect x="12" y="136" width="230" height="80" rx="10" fill="#dce8f6" stroke="#2f6db5" stroke-width="2"/>
+    <text x="127" y="162" font-size="18" font-weight="bold">camera11</text>
+    <text x="127" y="184">plays box 3, and shares</text>
+    <text x="127" y="204">its WiFi with camera10</text>
 
-  <!-- camera10 -->
-  <rect x="40" y="120" width="300" height="270" rx="10" fill="#f2f2f2" stroke="#555" stroke-width="2"/>
-  <text x="190" y="155" font-size="22" font-weight="bold" text-anchor="middle">camera10</text>
-  <text x="190" y="178" font-size="14" text-anchor="middle" fill="#555">camera Pi, plays box 20</text>
-  <text x="190" y="196" font-size="14" text-anchor="middle" fill="#555">at boot: relayprobe join, cmdlisten</text>
-  <rect x="60" y="210" width="260" height="52" rx="6" fill="#fff" stroke="#888"/>
-  <text x="190" y="232" font-size="14" font-weight="bold" text-anchor="middle">wlan0: client</text>
-  <text x="190" y="251" font-size="14" text-anchor="middle">joined to nestrelay, 192.168.77.x</text>
-  <text x="190" y="290" font-size="14" text-anchor="middle">no internet of its own:</text>
-  <text x="190" y="310" font-size="14" text-anchor="middle">it goes out through camera11</text>
-  <text x="190" y="340" font-size="14" text-anchor="middle">records and uploads a video (Demo 4)</text>
-  <text x="190" y="373" font-size="12" text-anchor="middle" fill="#b03a2e">box 20 couldn't join UCONN-GUEST (Oct 29)</text>
+    <rect x="12" y="262" width="230" height="80" rx="10" fill="#f2f2f2" stroke="#555" stroke-width="2"/>
+    <text x="127" y="288" font-size="18" font-weight="bold">UCONN-GUEST</text>
+    <text x="127" y="310">UConn's guest WiFi, and</text>
+    <text x="127" y="330">from there the internet</text>
 
-  <!-- camera11 -->
-  <rect x="500" y="120" width="300" height="270" rx="10" fill="#f2f2f2" stroke="#555" stroke-width="2"/>
-  <text x="650" y="155" font-size="22" font-weight="bold" text-anchor="middle">camera11</text>
-  <text x="650" y="178" font-size="14" text-anchor="middle" fill="#555">relay Pi, plays box 3</text>
-  <text x="650" y="196" font-size="14" text-anchor="middle" fill="#555">at boot: nestrelay start UCONN-GUEST</text>
-  <rect x="520" y="210" width="260" height="52" rx="6" fill="#fff" stroke="#888"/>
-  <text x="650" y="232" font-size="14" font-weight="bold" text-anchor="middle">uap0: access point</text>
-  <text x="650" y="251" font-size="14" text-anchor="middle">"nestrelay", 192.168.77.1</text>
-  <rect x="520" y="272" width="260" height="52" rx="6" fill="#fff" stroke="#888"/>
-  <text x="650" y="294" font-size="14" font-weight="bold" text-anchor="middle">wlan0: client</text>
-  <text x="650" y="313" font-size="14" text-anchor="middle">joined to UCONN-GUEST</text>
-  <text x="650" y="347" font-size="14" text-anchor="middle" font-weight="bold" fill="#2f6db5">NAT 1: 192.168.77.x to 10.x</text>
-  <text x="650" y="373" font-size="13" text-anchor="middle" fill="#555">one radio, one channel for both</text>
+    <rect x="12" y="388" width="230" height="80" rx="10" fill="#fff" stroke="#2f6db5" stroke-width="2"/>
+    <text x="127" y="414" font-size="18" font-weight="bold">ntfy.sh</text>
+    <text x="127" y="436">a message service</text>
+    <text x="127" y="456">on the internet</text>
 
-  <!-- UCONN-GUEST -->
-  <rect x="960" y="170" width="220" height="170" rx="10" fill="#f2f2f2" stroke="#555" stroke-width="2"/>
-  <text x="1070" y="205" font-size="20" font-weight="bold" text-anchor="middle">UCONN-GUEST</text>
-  <text x="1070" y="228" font-size="14" text-anchor="middle" fill="#555">UConn access point</text>
-  <text x="1070" y="256" font-size="14" text-anchor="middle">gives camera11 a</text>
-  <text x="1070" y="275" font-size="14" text-anchor="middle">private 10.x address</text>
-  <text x="1070" y="310" font-size="14" text-anchor="middle" font-weight="bold" fill="#2f6db5">NAT 2: 10.x to public</text>
+    <!-- right column -->
+    <rect x="330" y="262" width="198" height="80" rx="10" fill="#fff" stroke="#555" stroke-width="2"/>
+    <text x="429" y="297" font-size="18" font-weight="bold">Dropbox</text>
+    <text x="429" y="320">gets the video</text>
 
-  <!-- Internet, Dropbox, ntfy, laptop -->
-  <ellipse cx="1370" cy="255" rx="100" ry="55" fill="#fff" stroke="#222" stroke-width="2"/>
-  <text x="1370" y="262" font-size="20" font-weight="bold" text-anchor="middle">Internet</text>
+    <rect x="330" y="388" width="198" height="80" rx="10" fill="#fff" stroke="#2f6db5" stroke-width="2"/>
+    <text x="429" y="423" font-size="18" font-weight="bold">Laptop</text>
+    <text x="429" y="446">on any network</text>
 
-  <rect x="1270" y="80" width="200" height="70" rx="10" fill="#f2f2f2" stroke="#555" stroke-width="2"/>
-  <text x="1370" y="108" font-size="17" font-weight="bold" text-anchor="middle">Dropbox</text>
-  <text x="1370" y="130" font-size="14" text-anchor="middle">video upload (Demo 4)</text>
-
-  <rect x="1270" y="430" width="200" height="75" rx="10" fill="#e8f0fa" stroke="#2f6db5" stroke-width="2"/>
-  <text x="1370" y="462" font-size="17" font-weight="bold" text-anchor="middle">ntfy.sh</text>
-  <text x="1370" y="485" font-size="14" text-anchor="middle">command and reply topics</text>
-
-  <rect x="1270" y="630" width="200" height="75" rx="10" fill="#e8f0fa" stroke="#2f6db5" stroke-width="2"/>
-  <text x="1370" y="662" font-size="17" font-weight="bold" text-anchor="middle">Laptop</text>
-  <text x="1370" y="685" font-size="14" text-anchor="middle">on any network</text>
-
-  <!-- Links -->
-  <line x1="342" y1="255" x2="496" y2="255" stroke="#222" stroke-width="3" marker-start="url(#a)" marker-end="url(#a)"/>
-  <text x="420" y="225" font-size="13" text-anchor="middle">WPA2 WiFi,</text>
-  <text x="420" y="241" font-size="13" text-anchor="middle">channel of the uplink</text>
-
-  <line x1="802" y1="255" x2="956" y2="255" stroke="#222" stroke-width="3" marker-start="url(#a)" marker-end="url(#a)"/>
-  <text x="879" y="241" font-size="13" text-anchor="middle">camera11's MAC</text>
-  <text x="879" y="285" font-size="13" text-anchor="middle">is registered</text>
-  <text x="879" y="301" font-size="13" text-anchor="middle">(Dec 2)</text>
-
-  <line x1="1182" y1="255" x2="1266" y2="255" stroke="#222" stroke-width="3" marker-start="url(#a)" marker-end="url(#a)"/>
-  <line x1="1370" y1="198" x2="1370" y2="154" stroke="#222" stroke-width="3" marker-end="url(#a)"/>
-  <line x1="1370" y1="312" x2="1370" y2="426" stroke="#2f6db5" stroke-width="3" marker-start="url(#b)" marker-end="url(#b)"/>
-  <line x1="1370" y1="627" x2="1370" y2="509" stroke="#2f6db5" stroke-width="3" marker-end="url(#b)"/>
-  <text x="1385" y="560" font-size="13" fill="#2f6db5">posts ping, status,</text>
-  <text x="1385" y="576" font-size="13" fill="#2f6db5">then shutdown</text>
-
-  <!-- Command path -->
-  <polyline points="190,392 190,468 1266,468" fill="none" stroke="#2f6db5" stroke-width="2.5" stroke-dasharray="9 6" marker-end="url(#b)"/>
-  <line x1="650" y1="392" x2="650" y2="468" stroke="#2f6db5" stroke-width="2.5" stroke-dasharray="9 6"/>
-  <line x1="1070" y1="342" x2="1070" y2="468" stroke="#2f6db5" stroke-width="2.5" stroke-dasharray="9 6"/>
-  <text x="650" y="490" font-size="13" text-anchor="middle" fill="#2f6db5">through camera11 (NAT 1)</text>
-  <text x="1070" y="490" font-size="13" text-anchor="middle" fill="#2f6db5">through UCONN-GUEST (NAT 2)</text>
-
-  <!-- Demo tags -->
-  <g font-size="13" font-weight="bold">
-    <rect x="371" y="186" width="98" height="24" rx="12" fill="#222"/>
-    <text x="420" y="203" fill="#fff" text-anchor="middle">Demo 1</text>
-    <rect x="555" y="400" width="190" height="24" rx="12" fill="#222"/>
-    <text x="650" y="417" fill="#fff" text-anchor="middle">Demo 2: speedcheck here</text>
-    <rect x="1321" y="161" width="98" height="24" rx="12" fill="#222"/>
-    <text x="1370" y="178" fill="#fff" text-anchor="middle">Demo 4</text>
-    <rect x="30" y="510" width="98" height="24" rx="12" fill="#2f6db5"/>
-    <text x="79" y="527" fill="#fff" text-anchor="middle">Demo 3</text>
+    <text x="127" y="118">WiFi "nestrelay"</text>
   </g>
 
-  <!-- Notes -->
-  <text x="140" y="527" font-size="14" font-weight="bold" fill="#2f6db5">cmdlisten on camera10 keeps one outgoing HTTPS connection to ntfy.sh open.</text>
-  <text x="30" y="553" font-size="14" fill="#2f6db5">Commands come back down that connection, through both NATs, so no port on the Pi has to be opened.</text>
-  <text x="30" y="595" font-size="14" fill="#222">Demo 1: camera10 reaches the internet only through camera11.</text>
-  <text x="30" y="617" font-size="14" fill="#222">Demo 2: on Nov 11 (camera14 relaying for camera11) the relayed Pi got 7.6 Mbit/s down and 14.2 up, about half of the relay's 14.6 and 25.4.</text>
-  <text x="30" y="639" font-size="14" fill="#222">Demo 4: camera10 records a 10 s clip with its own camera and rclone uploads it to Dropbox, through the same relay.</text>
+  <!-- the four demos -->
+  <g font-weight="bold" fill="#fff" text-anchor="middle">
+    <rect x="262" y="14" width="74" height="26" rx="13" fill="#222"/>
+    <text x="299" y="33">Demo 1</text>
+    <rect x="262" y="140" width="74" height="26" rx="13" fill="#222"/>
+    <text x="299" y="159">Demo 2</text>
+    <rect x="249" y="264" width="74" height="26" rx="13" fill="#222"/>
+    <text x="286" y="283">Demo 4</text>
+    <rect x="249" y="390" width="74" height="26" rx="13" fill="#2f6db5"/>
+    <text x="286" y="409">Demo 3</text>
+  </g>
+  <text x="346" y="33">camera10 is online</text>
+  <text x="262" y="60">only through camera11</text>
+  <text x="346" y="159">the speed of camera11,</text>
+  <text x="262" y="186">then of camera10 through it</text>
 
-  <!-- Legend -->
-  <line x1="30" y1="700" x2="90" y2="700" stroke="#222" stroke-width="3"/>
-  <text x="100" y="705" font-size="13" fill="#444">video and internet traffic</text>
-  <line x1="290" y1="700" x2="350" y2="700" stroke="#2f6db5" stroke-width="2.5" stroke-dasharray="9 6"/>
-  <text x="360" y="705" font-size="13" fill="#444">remote command path</text>
+  <!-- video -->
+  <g stroke="#222" stroke-width="3">
+    <line x1="34" y1="92" x2="34" y2="132" marker-end="url(#a)"/>
+    <line x1="34" y1="218" x2="34" y2="258" marker-end="url(#a)"/>
+    <line x1="244" y1="310" x2="326" y2="310" marker-end="url(#a)"/>
+    <line x1="12" y1="490" x2="56" y2="490" marker-end="url(#a)"/>
+  </g>
+
+  <!-- commands and answers -->
+  <g stroke="#2f6db5" stroke-width="3">
+    <line x1="220" y1="132" x2="220" y2="94" marker-start="url(#b)" marker-end="url(#b)"/>
+    <line x1="220" y1="258" x2="220" y2="220" marker-start="url(#b)" marker-end="url(#b)"/>
+    <line x1="220" y1="384" x2="220" y2="346" marker-start="url(#b)" marker-end="url(#b)"/>
+    <line x1="326" y1="436" x2="246" y2="436" marker-start="url(#b)" marker-end="url(#b)"/>
+    <line x1="140" y1="490" x2="184" y2="490" marker-start="url(#b)" marker-end="url(#b)"/>
+  </g>
+  <text x="66" y="496">video</text>
+  <text x="194" y="496">commands and answers</text>
 </svg>

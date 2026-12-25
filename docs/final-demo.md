@@ -2,9 +2,9 @@
 
 A camera with no WiFi sends a video to Dropbox through another Pi. The relay, the speed test, the remote commands and the upload all ran in the live demo on December 17, 2026.
 
-![camera10 to camera11 to UCONN-GUEST, with the commands and the upload to Dropbox](final-demo-diagram.svg)
+![camera10 plays box 20 and has no WiFi of its own. Its video goes through camera11 and UCONN-GUEST to Dropbox. Commands from a laptop on any network reach it through ntfy.sh, and the answers go back the same way](final-demo-diagram.svg)
 
-camera11 plays box 3, which has UConn's WiFi. camera10 plays box 20, which has none.
+Only camera11 needs a place on UConn's WiFi. It was registered on December 2.
 
 | Demo | What people see | Command |
 | --- | --- | --- |
