@@ -4,6 +4,7 @@ Fall 2026, oldest first. Koray K. did the work unless a name is given. "On a Pi"
 
 | Date | What happened | Details |
 | --- | --- | --- |
+| Sep 30 | Sila I.'s project outline with the two goals of the lab (last edit) | [Outline](../reference/Project_Outline.md) |
 | Oct 6 | First login to one of the lab's cameras (card SD 14). Read the lab's recording scripts and found six issues | [Review](sila-code-review.md) |
 | Oct 20 to 21 | Joined the same camera to UCONN-GUEST, very slowly (on a Pi) | |
 | Oct 21 | UConn ITS answered Anthony L.'s ticket: a new outdoor access point costs over $2,000 and takes 90 days | [Network](uconn-network.md#what-its-told-us) |

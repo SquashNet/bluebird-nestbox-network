@@ -1,10 +1,10 @@
 # How it works
 
-What the scripts do and why. The commands are in the [runbook](runbook.md), and the measurements in [results](results/).
+How the cameras get online, and why it is done this way. The battery side has its own page, the [wake circuit](../src/wake-circuit/README.md). The commands are in the [runbook](runbook.md), and the measurements in [results](results/).
 
 ## The two problems
 
-**1. Most boxes are out of WiFi range.** The Raspberry Pi Zero 2 W has a small antenna and uses only 2.4 GHz WiFi. UConn's indoor WiFi reaches at most 50 to 100 feet outside a building. So a camera that can join shares its connection with one that cannot. We call that a **relay**.
+**1. Many boxes are out of WiFi range.** The Raspberry Pi Zero 2 W has a small antenna and uses only 2.4 GHz WiFi. UConn's indoor WiFi reaches at most 50 to 100 feet outside a building. So a camera that can join shares its connection with one that cannot. We call that a **relay**.
 
 **2. Nothing can call a camera.** On UCONN-GUEST a Pi sits behind address translation (**NAT**, which lets many devices share one public address), and UConn blocks traffic between devices. So the Pi opens the connection itself and waits for commands on it.
 
@@ -46,6 +46,7 @@ The two new rows have only run on virtual Pis.
 ### Limits
 
 - The longest run was about an hour ([paper 3](papers/paper3-project-documentation.pdf)).
+- The tests ran in fall, from late October to December. In the nesting season the trees have leaves, which can weaken the signal.
 - When `nestrelay` starts, the uplink drops for a few seconds. One start took 4 minutes.
 - The uplink must be on 2.4 GHz. A phone often needs a setting for that.
 - One radio for both jobs is not officially supported. Raspberry Pi's [own guide](https://www.raspberrypi.com/tutorials/host-a-hotel-wifi-hotspot/) uses a second WiFi adapter, and [RaspAP](https://docs.raspap.com/features-experimental/ap-sta/) calls it unsupported. The answer on the radio maker's forum is that both jobs must [share one channel](https://community.infineon.com/t5/Wi-Fi-Bluetooth-for-Linux/cyw43438-concurrent-station-and-AP-mode/td-p/116814).
