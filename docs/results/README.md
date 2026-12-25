@@ -15,4 +15,4 @@ Every test here ran on real Raspberry Pis. To repeat them, see [relay and comman
 | Dec 16 | Does camera14's camera work? | Not yet: it is found, but sends no picture | [Page](2026-12-16-camera14-camera-check.md) |
 | Dec 16 | Do both demo Pis install from their cards? | Yes, and camera10's camera works | [Page](2026-12-16-demo-setup.md) |
 
-Three more runs worked but have no page, because this repo has no numbers from them: the relay between boxes 3 and 20, a video upload to OneDrive, and the live demo on December 17 ([open questions](../open-questions.md)).
+Three more runs worked but have no page, because this repo has no numbers from them: the relay between boxes 3 and 20, a video upload to OneDrive, and the live demo on December 17 ([what is missing](../open-questions.md#numbers-missing-from-this-repo)).
