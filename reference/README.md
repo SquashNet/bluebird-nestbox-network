@@ -4,7 +4,7 @@ Sila I.'s own files, shared with the team in fall 2026. They are kept as receive
 
 | File | What it is |
 | --- | --- |
-| [Project_Outline.md](Project_Outline.md) | The goals of the project |
+| [Project_Outline.md](Project_Outline.md) | **The two goals of the project,** and the problems to solve |
 | [Inanoglu_RPI_Programming.md](Inanoglu_RPI_Programming.md) | How the lab sets up a camera |
 | [Inanoglu_YOLO_Object_Detection.md](Inanoglu_YOLO_Object_Detection.md) | How the lab trains its fly detection model |
 | [recordingScript.py](recordingScript.py) | Records video in files of 1 hour |

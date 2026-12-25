@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="270" viewBox="0 0 960 270" font-family="Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="456" viewBox="0 0 960 456" font-family="Helvetica, Arial, sans-serif">
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#222"/>
@@ -6,44 +6,70 @@
     <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#2f6db5"/>
     </marker>
+    <marker id="c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#b35900"/>
+    </marker>
   </defs>
-  <rect width="960" height="270" fill="#ffffff"/>
+  <rect width="960" height="456" fill="#ffffff"/>
+
+  <!-- goal 1 is everything except the lower right corner, goal 2 is that corner -->
+  <path d="M14,4 H946 a10,10 0 0 1 10,10 V224 a10,10 0 0 1 -10,10 H672 a10,10 0 0 0 -10,10 V442 a10,10 0 0 1 -10,10 H14 a10,10 0 0 1 -10,-10 V14 a10,10 0 0 1 10,-10 z" fill="#eef3f9"/>
+  <rect x="676" y="248" width="280" height="204" rx="10" fill="#edf3e4"/>
+  <text x="24" y="36" font-size="20" font-weight="bold" fill="#222">Goal 1: film the nests, and check on them from afar</text>
+  <text x="696" y="280" font-size="20" font-weight="bold" fill="#222">Goal 2: find the flies</text>
 
   <g text-anchor="middle" fill="#222">
-    <!-- the camera without WiFi -->
-    <rect x="10" y="75" width="215" height="120" rx="10" fill="#f2f2f2" stroke="#555" stroke-width="2"/>
-    <text x="117" y="112" font-size="20" font-weight="bold">Camera</text>
-    <text x="117" y="143" font-size="16">in a nest box that</text>
-    <text x="117" y="165" font-size="16">UConn's WiFi cannot reach</text>
+    <!-- top row: the way of the video -->
+    <rect x="24" y="54" width="236" height="128" rx="10" fill="#fff" stroke="#555" stroke-width="2"/>
+    <text x="142" y="98" font-size="20" font-weight="bold">Camera</text>
+    <text x="142" y="129" font-size="17">films the nest from</text>
+    <text x="142" y="152" font-size="17">the roof of the box</text>
 
-    <!-- the relay -->
-    <rect x="335" y="75" width="215" height="120" rx="10" fill="#f2f2f2" stroke="#555" stroke-width="2"/>
-    <text x="442" y="112" font-size="20" font-weight="bold">Camera as a relay</text>
-    <text x="442" y="143" font-size="16">joins UConn's WiFi</text>
-    <text x="442" y="165" font-size="16">and shares it</text>
+    <rect x="362" y="54" width="236" height="128" rx="10" fill="#dce8f6" stroke="#2f6db5" stroke-width="2"/>
+    <text x="480" y="87" font-size="20" font-weight="bold">Relay</text>
+    <text x="480" y="116" font-size="17">a camera that has WiFi</text>
+    <text x="480" y="139" font-size="17">shares it</text>
+    <text x="480" y="166" font-size="17" font-style="italic">works</text>
 
-    <!-- internet, cloud, laptop -->
-    <ellipse cx="715" cy="135" rx="60" ry="38" fill="#fff" stroke="#222" stroke-width="2"/>
-    <text x="715" y="141" font-size="18" font-weight="bold">Internet</text>
-    <rect x="805" y="15" width="145" height="78" rx="10" fill="#f2f2f2" stroke="#555" stroke-width="2"/>
-    <text x="877" y="48" font-size="18" font-weight="bold">Cloud</text>
-    <text x="877" y="73" font-size="16">keeps the video</text>
-    <rect x="805" y="177" width="145" height="78" rx="10" fill="#e8f0fa" stroke="#2f6db5" stroke-width="2"/>
-    <text x="877" y="210" font-size="18" font-weight="bold">Laptop</text>
-    <text x="877" y="235" font-size="16">anywhere</text>
+    <rect x="700" y="54" width="236" height="128" rx="10" fill="#fff" stroke="#555" stroke-width="2"/>
+    <text x="818" y="98" font-size="20" font-weight="bold">Cloud</text>
+    <text x="818" y="129" font-size="17">keeps the video</text>
+    <text x="818" y="152" font-size="17">for the lab</text>
+
+    <!-- bottom row -->
+    <rect x="24" y="308" width="236" height="128" rx="10" fill="#fbeadb" stroke="#b35900" stroke-width="2"/>
+    <text x="142" y="341" font-size="20" font-weight="bold">Wake circuit</text>
+    <text x="142" y="370" font-size="17">turns the camera on again</text>
+    <text x="142" y="393" font-size="17">after a night off</text>
+    <text x="142" y="420" font-size="17" font-style="italic">parts tested</text>
+
+    <rect x="362" y="308" width="236" height="128" rx="10" fill="#dce8f6" stroke="#2f6db5" stroke-width="2"/>
+    <text x="480" y="341" font-size="20" font-weight="bold">Laptop, anywhere</text>
+    <text x="480" y="370" font-size="17">checks on a camera</text>
+    <text x="480" y="393" font-size="17">or shuts it down</text>
+    <text x="480" y="420" font-size="17" font-style="italic">works</text>
+
+    <rect x="700" y="308" width="236" height="128" rx="10" fill="#fff" stroke="#555" stroke-width="2" stroke-dasharray="8 6"/>
+    <text x="818" y="341" font-size="20" font-weight="bold">Fly detection</text>
+    <text x="818" y="370" font-size="17">a model picks out the</text>
+    <text x="818" y="393" font-size="17">parts with flies</text>
+    <text x="818" y="420" font-size="17" font-style="italic">planned for spring 2027</text>
 
     <!-- video -->
-    <line x1="227" y1="122" x2="331" y2="122" stroke="#222" stroke-width="3" marker-end="url(#a)"/>
-    <line x1="552" y1="122" x2="654" y2="122" stroke="#222" stroke-width="3" marker-end="url(#a)"/>
-    <line x1="757" y1="106" x2="801" y2="72" stroke="#222" stroke-width="3" marker-end="url(#a)"/>
-    <text x="279" y="110" font-size="16">video</text>
-    <text x="603" y="110" font-size="16">video</text>
+    <line x1="262" y1="104" x2="357" y2="104" stroke="#222" stroke-width="3" marker-end="url(#a)"/>
+    <line x1="600" y1="118" x2="695" y2="118" stroke="#222" stroke-width="3" marker-end="url(#a)"/>
+    <text x="309" y="93" font-size="17">video</text>
+    <text x="647" y="107" font-size="17">video</text>
+    <line x1="920" y1="184" x2="920" y2="303" stroke="#222" stroke-width="3" stroke-dasharray="8 6" marker-end="url(#a)"/>
 
     <!-- commands -->
-    <line x1="803" y1="200" x2="760" y2="166" stroke="#2f6db5" stroke-width="3" stroke-dasharray="8 5" marker-end="url(#b)"/>
-    <line x1="654" y1="148" x2="554" y2="148" stroke="#2f6db5" stroke-width="3" stroke-dasharray="8 5" marker-end="url(#b)"/>
-    <line x1="333" y1="148" x2="229" y2="148" stroke="#2f6db5" stroke-width="3" stroke-dasharray="8 5" marker-end="url(#b)"/>
-    <text x="279" y="171" font-size="16" fill="#2f6db5">commands</text>
-    <text x="603" y="171" font-size="16" fill="#2f6db5">commands</text>
+    <line x1="480" y1="306" x2="480" y2="187" stroke="#2f6db5" stroke-width="3" marker-end="url(#b)"/>
+    <line x1="360" y1="134" x2="265" y2="134" stroke="#2f6db5" stroke-width="3" marker-end="url(#b)"/>
+    <text x="311" y="157" font-size="17" fill="#2f6db5">commands</text>
+    <text x="492" y="251" font-size="17" fill="#2f6db5" text-anchor="start">commands</text>
+
+    <!-- the wake circuit starts the camera -->
+    <line x1="142" y1="306" x2="142" y2="187" stroke="#b35900" stroke-width="3" marker-end="url(#c)"/>
+    <text x="154" y="251" font-size="17" fill="#b35900" text-anchor="start">"Wake up!"</text>
   </g>
 </svg>
