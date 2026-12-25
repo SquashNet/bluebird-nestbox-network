@@ -20,7 +20,7 @@ This is senior design project 43 at UConn (CSE 4939W), "Networked Access and Pro
 | The problem | Our answer | Where it stands |
 | --- | --- | --- |
 | **Battery.** A camera runs for 2 to 3 days. With 50 cameras, that means 17 to 25 battery changes a day (computed) | [Wake circuit](src/wake-circuit/README.md): the camera is off at night, as the lab suggested, and a small chip and a clock turn it on again | The clock and the chip each work with a real Pi. The whole circuit has only run in a simulator |
-| **Internet.** Many boxes are out of reach of UConn's WiFi, so the video stays on the memory card | [Relay](docs/how-it-works.md#the-relay): a camera that has WiFi shares it with one that has none. The video goes to OneDrive or Dropbox | Works on real Pis, also between two nest boxes 150 feet (46 m) apart |
+| **Internet.** Most boxes are out of reach of UConn's WiFi, so the video stays on the memory card | [Relay](docs/how-it-works.md#the-relay): a camera that has WiFi shares it with one that has none. The video goes to OneDrive or Dropbox | Works on real Pis, also between two nest boxes 150 feet (46 m) apart |
 | **Checking on a camera** takes a trip to the box | [Remote commands](docs/how-it-works.md#remote-commands): see its status or shut it down, from anywhere | Works on real Pis, also through the relay |
 | **Boxes with no WiFi nearby** | [LoRa](docs/lora.md): short radio messages, such as "still on" | Two Pis answer each other, so far in a simulator |
 | **Flies.** The lab's model is slow and finds flies where there are none | Not started | [Planned](docs/open-questions.md#goal-2-find-the-flies) for spring 2027 |

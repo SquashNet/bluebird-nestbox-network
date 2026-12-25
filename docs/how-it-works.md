@@ -4,7 +4,7 @@ How the cameras get online, and why it is done this way. The battery side has it
 
 ## The two problems
 
-**1. Many boxes are out of WiFi range.** The Raspberry Pi Zero 2 W has a small antenna and uses only 2.4 GHz WiFi. UConn's indoor WiFi reaches at most 50 to 100 feet outside a building. So a camera that can join shares its connection with one that cannot. We call that a **relay**.
+**1. Most boxes are out of WiFi range** ([what ITS told us](uconn-network.md#what-its-told-us)). The Raspberry Pi Zero 2 W has a small antenna and uses only 2.4 GHz WiFi. UConn's indoor WiFi reaches at most 50 to 100 feet outside a building. So a camera that can join shares its connection with one that cannot. We call that a **relay**.
 
 **2. Nothing can call a camera.** On UCONN-GUEST a Pi sits behind address translation (**NAT**, which lets many devices share one public address), and UConn blocks traffic between devices. So the Pi opens the connection itself and waits for commands on it.
 
