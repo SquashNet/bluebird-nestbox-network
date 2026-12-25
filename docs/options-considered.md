@@ -56,7 +56,7 @@ How far it reaches from inside a nest box is unknown. Others measured outside of
 | --- | --- | --- |
 | [Iova 2017](https://openpub.fmach.it/bitstream/10449/42132/1/madcom17.pdf), 868 MHz | Italy, mountain forest | 50 to 90 m in vegetation, 450 to 550 m in the open |
 | [Ferreira 2020](https://link.springer.com/article/10.1007/s12243-020-00789-w), 915 MHz | Brazil, forest | At most 250 m |
-| [Hagenberg study](https://arxiv.org/pdf/2107.14494), 868 MHz | Austria, buildings and trees | About 1.7 km |
+| [Hagenberg study](https://arxiv.org/pdf/1907.12355), 868 MHz | Austria, buildings and trees | About 1.7 km |
 | [Petäjäjärvi 2015](https://www.nokia.com/bell-labs/publications-and-media/publications/on-the-coverage-of-lpwans-range-evaluation-and-channel-attenuation-model-for-lora-technology/), 868 MHz | Finland, boards on a car | Over 15 km |
 
 ## USB WiFi adapter
@@ -82,7 +82,7 @@ A pocket router with a SIM card makes a WiFi network for the cameras near it.
 Two radios aimed at each other carry a building's network to a group of boxes.
 
 - **Parts:** a pair of radios, such as the [Ubiquiti NanoStation 5AC Loco](https://store.ui.com/us/en/pro/category/wireless-airmax-5ghz/products/loco5ac), and an access point for the cameras.
-- **Power at the far end:** 8 to 14 W all day (the makers' maximums). An idle Pi uses 0.6 W. Solar would need a panel of about 115 to 160 W in December (computed).
+- **Power at the far end:** 8 to 14 W all day (the makers' maximums). An idle Pi uses 0.6 W.
 - **Also needed:** permission from UConn ITS and Facilities, and no trees in between.
 
 ## Ethernet cable

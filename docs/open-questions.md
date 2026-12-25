@@ -21,7 +21,7 @@ Mostly the internet side, in this order, from [paper 3](papers/paper3-project-do
 Our team has not started on this [goal of the lab](../reference/Project_Outline.md).
 
 - **What the lab has:** a YOLO model with one class, "fly", trained on UConn's computing cluster ([how](../reference/Inanoglu_YOLO_Object_Detection.md)). It is slow and finds flies where there are none. Another kind of model is fine too.
-- **Why it may be slow:** it is the largest of the five sizes of YOLO26. The smallest is about 23 times faster on a normal processor, but finds less ([the maker's numbers](https://docs.ultralytics.com/models/yolo26/)). The training asks the cluster for one processor core and no graphics card. And the videos may have many more pictures than planned ([why](sila-code-review.md#what-we-found)).
+- **Why it may be slow:** it is the largest of the five sizes of YOLO26. The smallest is about 13 times faster on a normal processor, but finds less ([the maker's numbers](https://docs.ultralytics.com/models/yolo26/)). The training asks the cluster for one processor core and no graphics card. And the videos may have many more pictures than planned ([why](sila-code-review.md#what-we-found)).
 - **The plan on the team's slides:** a small YOLOv5 model on the Pi, started by motion or only in the daytime.
 - **To decide first:** on the Pi, or on a lab computer after the upload? The Pi has only 512 MB of memory, and every program costs battery. A lab computer can run a bigger model, but then all of the video has to be uploaded.
 - **A simple first step:** a motion filter, such as DVR-Scan in the [PICT guide](https://doi.org/10.1111/2041-210X.13618).
