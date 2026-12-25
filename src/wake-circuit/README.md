@@ -66,7 +66,7 @@ On the breadboard, the chip sits across the middle gap in rows 1 to 4, with leg 
 
    `UU` in that place is right: the system uses the clock. `68` means that the clock answers, but the first line of step 2 is missing. `--` means that nothing answers: check the wires.
 
-4. Copy `rtc_alarm.py` to the Pi. The library it needs is already on Raspberry Pi OS Lite. The first line sets the next 6:30 as the wake time and shuts down. The second is for after every start:
+4. Copy `rtc_alarm.py` to the Pi. The library it needs is already on Raspberry Pi OS Lite. The first line sets the next 6:30 as the wake time and shuts down (the lab's cameras restart at 05:00 today, which would be `5 0`). The second is for after every start:
 
    ```bash
    python3 rtc_alarm.py 6 30 && sudo poweroff
