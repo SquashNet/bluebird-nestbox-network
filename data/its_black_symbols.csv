@@ -1,0 +1,25 @@
+symbol_no,symbol_type,next_to_on_ITS_map,lat,lon,nearest_current_box,distance_m,second_nearest_box,distance2_m
+1,star,Horsebarn Hill: Museum Storage next to Beef-Sheep Barn,41.816847,-72.242422,19,279,5,313
+2,star,Horsebarn Hill: Museum Storage next to Beef-Sheep Barn,41.817194,-72.241911,19,271,5,300
+3,star,Walter Childs Wood Hall (Glenbrook Rd),41.809254,-72.252938,110,317,109,361
+4,star,Gampel Pavilion,41.80574,-72.254747,92,552,3,593
+5,star,Field House (Physical Education),41.80646,-72.256263,92,406,3,446
+6,star,Arjona Building (Mansfield Rd),41.806388,-72.248665,18,776,110,787
+7,star,School of Business / Gampel Pavilion,41.805552,-72.253926,92,623,109,653
+8,star,School of Business / Gampel Pavilion,41.80538,-72.253698,92,648,109,677
+9,star,McConaughy Hall / North Dining (North Campus),41.812133,-72.258676,108,119,109,212
+10,star,"K Lot shuttle shelter, east side curbside (0511A)",41.818345,-72.265327,73,118,71,136
+11,star,Dodd Center area,41.805401,-72.250425,110,790,109,810
+12,star,Gilbert Rd shuttle shelter (0439),41.805169,-72.24949,110,852,109,879
+13,star,Gilbert Rd shuttle shelter area,41.805042,-72.25004,110,840,109,861
+14,star,Dodd Center area,41.805091,-72.250923,110,801,109,813
+15,star,Gilbert Rd houses near the Dodd Center,41.805633,-72.2498,110,795,109,824
+16,star,"K Lot shuttle shelter, east interior curbside (0511B)",41.81863,-72.264182,71,38,72,119
+17,arrow shape,"John W. Rowe Center, north end",41.808003,-72.252957,110,438,109,454
+18,arrow shape,"John W. Rowe Center, north end",41.807999,-72.252899,110,440,109,457
+19,arrow shape,"Student Union, outside wall",41.807297,-72.254725,109,449,110,479
+20,arrow shape,Whetten Graduate Center / School of Business area,41.805946,-72.253558,109,623,92,636
+21,arrow shape,"Information Technology Building (ITE), outside corner",41.80648,-72.254296,109,546,92,561
+22,arrow shape,"John W. Rowe Center, south side",41.807483,-72.252696,110,499,109,512
+23,arrow shape,"McHugh Hall, north wall",41.807248,-72.253537,109,495,110,501
+24,arrow shape,"McHugh Hall, south wall",41.806769,-72.253609,109,539,110,551

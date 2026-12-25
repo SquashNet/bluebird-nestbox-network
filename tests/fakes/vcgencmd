@@ -1,0 +1,14 @@
+#!/usr/bin/env python3
+"""Stand-in for vcgencmd, for tests only.
+"vcgencmd get_throttled" prints throttled=FAKE_THROTTLED (default 0x0)."""
+import os
+import sys
+
+from nestbox_fakes import log_call
+
+log_call("vcgencmd", sys.argv[1:])
+if sys.argv[1:2] == ["get_throttled"]:
+    print("throttled=" + os.environ.get("FAKE_THROTTLED", "0x0"))
+else:
+    print("fake vcgencmd: unsupported: " + " ".join(sys.argv[1:]), file=sys.stderr)
+    sys.exit(1)

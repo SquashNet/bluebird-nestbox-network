@@ -1,0 +1,23 @@
+#!/usr/bin/env python3
+"""Stand-in for rclone, for tests only. No network, no OneDrive.
+  listremotes        prints "onedrive:"
+  copyto, deletefile succeed, or exit FAKE_RCLONE_RC when that is set;
+                     copyto takes FAKE_RCLONE_SECS real seconds (default 0.3)
+"""
+import os
+import sys
+import time
+
+from nestbox_fakes import log_call
+
+ARGS = sys.argv[1:]
+log_call("rclone", ARGS + ["HOME=" + os.environ.get("HOME", "")])
+cmd = ARGS[0] if ARGS else ""
+if cmd == "listremotes":
+    print("onedrive:")
+elif cmd == "copyto":
+    time.sleep(float(os.environ.get("FAKE_RCLONE_SECS", "0.3")))
+    sys.exit(int(os.environ.get("FAKE_RCLONE_RC", "0")))
+elif cmd != "deletefile":
+    print("fake rclone: unsupported command " + cmd, file=sys.stderr)
+    sys.exit(1)

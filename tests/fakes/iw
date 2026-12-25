@@ -1,0 +1,200 @@
+#!/usr/bin/env python3
+"""Stand-in for iw, for tests only. Output follows the format strings in the
+iw 6.7 program (for example "freq: %d.%d", "Connected to %s (on %s)",
+"total <= %d, #channels <= %d%s"). It reads the fake NetworkManager state
+that tests/fakes/nmcli keeps, so a profile that nmcli "activated" shows up
+here as a connection (client) or as an access point.
+
+State under $FAKE_STATE/iw:
+  if-NAME            a virtual interface made with "interface add"
+  stations-DEV       text printed by "station dump"
+  link-down-DEV      while this file exists, "link" says Not connected.
+
+Switches (environment variables):
+  FAKE_IW_LIST=file        printed by "iw list"; "iw phy NAME info" prints that
+                           radio's block of the same file
+  FAKE_IW_SCAN=file        printed by "scan" and "scan dump"
+  FAKE_IW_SCAN_FAIL=1      "scan" fails (busy), "scan dump" still works
+  FAKE_UPLINK_FREQ=MHz     frequency of the network a client is joined to (2437)
+  FAKE_IW_FREQ_INT=1       print "freq: 2437" (older iw) instead of "freq: 2437.0"
+  FAKE_SIGNAL=dBm          client signal (default -52)
+  FAKE_IW_ADD_FAIL=1       "interface add" fails
+  FAKE_IW_ADD_DROPS_UPLINK=1  "interface add" knocks the client off its network
+"""
+import os
+import shutil
+import sys
+
+from nestbox_fakes import log_call
+
+ARGS = sys.argv[1:]
+log_call("iw", ARGS)
+ENV = os.environ
+S = os.path.join(ENV["FAKE_STATE"], "iw")
+NM = os.path.join(ENV["FAKE_STATE"], "nm")
+SYSFS = ENV["FAKE_SYSFS"]
+os.makedirs(S, exist_ok=True)
+
+
+def read(path):
+    try:
+        with open(path) as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+def nodev():
+    print("command failed: No such device (-19)", file=sys.stderr)
+    sys.exit(237)
+
+
+def dev_exists(dev):
+    return dev == "wlan0" or os.path.exists(os.path.join(S, "if-" + dev))
+
+
+def prop(name, key):
+    value = ""
+    for line in read(os.path.join(NM, "profiles", name)).splitlines():
+        if line.startswith(key + "="):
+            value = line.split("=", 1)[1]
+    return value
+
+
+def ch_to_freq(ch):
+    return 2484 if ch == 14 else 2407 + 5 * ch
+
+
+def freq_to_ch(f):
+    if 2412 <= f <= 2472:
+        return (f - 2407) // 5
+    if f == 2484:
+        return 14
+    return (f - 5000) // 5
+
+
+def fmt_freq(f):
+    return str(f) if ENV.get("FAKE_IW_FREQ_INT") == "1" else "%d.0" % f
+
+
+def dev_role(dev):
+    """('client', ssid, '') or ('ap', ssid, channel) or ('', '', '')."""
+    a = read(os.path.join(NM, "active", dev)).strip()
+    if not a:
+        return "", "", ""
+    if prop(a, "mode") == "ap":
+        return "ap", prop(a, "ssid"), prop(a, "channel") or "6"
+    return "client", prop(a, "ssid"), ""
+
+
+def link_down(dev):
+    return os.path.exists(os.path.join(S, "link-down-" + dev))
+
+
+if ARGS[:1] == ["list"]:
+    sys.stdout.write(read(ENV["FAKE_IW_LIST"]))
+    sys.exit(0)
+
+if ARGS[:1] == ["phy"]:
+    if ARGS[2:3] != ["info"]:
+        print("fake iw: unsupported phy command", file=sys.stderr)
+        sys.exit(1)
+    on = False
+    for line in read(ENV["FAKE_IW_LIST"]).splitlines():
+        if line.startswith("Wiphy "):
+            on = line == "Wiphy " + ARGS[1]
+        if on:
+            print(line)
+    sys.exit(0)
+
+if ARGS[:1] != ["dev"] or len(ARGS) < 2:
+    print("fake iw: unsupported command: " + " ".join(ARGS), file=sys.stderr)
+    sys.exit(1)
+dev, rest = ARGS[1], ARGS[2:]
+sub = " ".join(rest[:2])
+uplink_freq = int(ENV.get("FAKE_UPLINK_FREQ", "2437"))
+
+if rest[:1] == ["link"]:
+    if not dev_exists(dev):
+        nodev()
+    role, ssid, _ = dev_role(dev)
+    if role != "client" or link_down(dev):
+        print("Not connected.")
+        sys.exit(0)
+    print("Connected to 02:00:00:00:aa:01 (on %s)" % dev)
+    print("\tSSID: %s" % ssid)
+    print("\tfreq: %s" % fmt_freq(uplink_freq))
+    print("\tRX: 1843230 bytes (12034 packets)")
+    print("\tTX: 402114 bytes (3311 packets)")
+    print("\tsignal: %s dBm" % ENV.get("FAKE_SIGNAL", "-52"))
+    print("\trx bitrate: 72.2 MBit/s MCS 7 short GI")
+    print("\ttx bitrate: 65.0 MBit/s MCS 7")
+    print("\n\tbss flags:\tshort-preamble short-slot-time")
+    print("\tdtim period:\t2\n\tbeacon int:\t100")
+elif rest[:1] == ["info"]:
+    if not dev_exists(dev):
+        nodev()
+    role, ssid, ch = dev_role(dev)
+    kind = "AP" if role == "ap" else "managed"
+    addr = read(os.path.join(SYSFS, dev, "address")).strip() or "02:00:00:00:00:ff"
+    print("Interface %s\n\tifindex %d\n\twdev 0x%d\n\taddr %s"
+          % (dev, 3 if dev == "wlan0" else 4, 1 if dev == "wlan0" else 2, addr))
+    if role:
+        print("\tssid %s" % ssid)
+    print("\ttype %s\n\twiphy 0" % kind)
+    if role == "ap":
+        f = ch_to_freq(int(ch))
+        print("\tchannel %s (%d MHz), width: 20 MHz, center1: %d MHz" % (ch, f, f))
+    elif role == "client" and not link_down(dev):
+        f = uplink_freq
+        print("\tchannel %d (%d MHz), width: 20 MHz, center1: %d MHz" % (freq_to_ch(f), f, f))
+    print("\ttxpower 31.00 dBm")
+elif sub == "interface add":
+    name = rest[2] if len(rest) > 2 else ""
+    if not dev_exists(dev):
+        nodev()
+    if ENV.get("FAKE_IW_ADD_FAIL") == "1":
+        print("command failed: Device or resource busy (-16)", file=sys.stderr)
+        sys.exit(240)
+    if dev_exists(name):
+        print("command failed: Too many open files in system (-23)", file=sys.stderr)
+        sys.exit(233)
+    with open(os.path.join(S, "if-" + name), "w") as f:
+        f.write("type=%s\n" % (rest[4] if len(rest) > 4 else ""))
+    os.makedirs(os.path.join(SYSFS, name), exist_ok=True)
+    # brcmfmac gives a new AP interface the wlan0 address with the local bit set
+    # and byte 4 changed (cfg80211.c, brcmf_set_vif_sta_macaddr)
+    with open(os.path.join(SYSFS, name, "address"), "w") as f:
+        f.write("02:00:00:a0:00:01\n")
+    if ENV.get("FAKE_IW_ADD_DROPS_UPLINK") == "1":
+        try:
+            os.remove(os.path.join(NM, "active", "wlan0"))
+        except OSError:
+            pass
+elif rest[:1] == ["del"]:
+    if dev == "wlan0" or not dev_exists(dev):
+        nodev()
+    for p in (os.path.join(S, "if-" + dev), os.path.join(NM, "active", dev)):
+        try:
+            os.remove(p)
+        except OSError:
+            pass
+    shutil.rmtree(os.path.join(SYSFS, dev), ignore_errors=True)
+elif sub == "set power_save":
+    if not dev_exists(dev):
+        nodev()
+elif sub == "station dump":
+    if not dev_exists(dev):
+        nodev()
+    sys.stdout.write(read(os.path.join(S, "stations-" + dev)))
+elif sub == "scan dump":
+    sys.stdout.write(read(ENV["FAKE_IW_SCAN"]))
+elif rest[:1] == ["scan"]:
+    if ENV.get("FAKE_IW_SCAN_FAIL") == "1":
+        print("command failed: Device or resource busy (-16)", file=sys.stderr)
+        sys.exit(240)
+    sys.stdout.write(read(ENV["FAKE_IW_SCAN"]))
+else:
+    print("fake iw: unsupported command: dev %s %s" % (dev, " ".join(rest)), file=sys.stderr)
+    sys.exit(1)
+sys.exit(0)

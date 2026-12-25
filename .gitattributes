@@ -1,0 +1,4 @@
+# Unix line endings, also on Windows: Bash and Python scripts do not start with
+# Windows line endings, and the demo is copied onto the SD cards from Windows.
+src/** text eol=lf
+tests/** text eol=lf

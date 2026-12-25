@@ -1,0 +1,11 @@
+Wiphy phy0
+	wiphy index: 0
+	max # scan SSIDs: 4
+	Supported interface modes:
+		 * managed
+		 * AP
+	Supported commands:
+		 * new_interface
+		 * set_interface
+	interface combinations are not supported
+	Device supports scan flush.

@@ -1,0 +1,279 @@
+#!/bin/bash
+# /usr/local/bin/final-demo: runs and shows the final demo, one part at a time.
+# Run it as your own user (not with sudo); it asks for the sudo password when a
+# step needs it. install.sh decides this Pi's role (relay or camera).
+#
+#   final-demo            every demo for this Pi, in order, with a pause between them
+#   final-demo check      everything that must be ready (changes nothing)
+#   final-demo camera     camera Pi: a 3 s test clip and a photo, no upload
+#   final-demo dropbox    camera Pi: lists the Dropbox folder and uploads a small text file
+#   final-demo 1          the relay: who is connected, and the path to the internet
+#   final-demo 2          speed: direct on the relay Pi, through the relay on the camera Pi
+#   final-demo 3          camera Pi: the laptop commands for ping and status
+#   final-demo 4          camera Pi: records a clip and a photo, uploads them to Dropbox
+#   final-demo finale     the laptop command that shuts the camera Pi down
+#
+# Videos and photos: ~/nestbox-demo/ on the camera Pi.
+
+set -u
+R=${NESTBOX_TEST_ROOT:-}
+CONF=$R/etc/nestbox-demo.conf
+NTFY=https://ntfy.sh
+CHECK_URL=http://connectivitycheck.gstatic.com/generate_204
+
+get() {
+    sed -n "s/^[[:space:]]*$1[[:space:]]*=//p" "$CONF" 2>/dev/null | tr -d '\r' | tail -n 1
+}
+
+if [ "$(id -u)" = 0 ] && [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ] && [ -z "$R" ]; then
+    exec runuser -u "$SUDO_USER" -- "$0" "$@"     # rclone's Dropbox sign-in belongs to the user
+fi
+[ -r "$CONF" ] || { echo "No $CONF: run install.sh first (README)."; exit 1; }
+ROLE=$(get ROLE)
+TOPIC=$(get NTFY_TOPIC)
+REMOTE=$(get DROPBOX_REMOTE); REMOTE=${REMOTE:-dropbox}
+FOLDER=$(get DROPBOX_FOLDER); FOLDER=${FOLDER:-nestbox-demo}
+CLIP=$(get CLIP_SECONDS); CLIP=${CLIP:-10}
+CARD_DIR=$(get CARD_DIR)
+HOST=$(hostname)
+MEDIA=$HOME/nestbox-demo
+
+B=$(tput bold 2>/dev/null); N=$(tput sgr0 2>/dev/null)
+title() { echo; echo "${B}==== $* ====${N}"; }
+show()  { echo "${B}\$ $*${N}"; "$@"; }
+note()  { echo "  -> $*"; }
+pause() { [ -t 0 ] && read -r -p "Press Enter for $1 (Ctrl+C to stop) " _; }
+have()  { command -v "$1" >/dev/null 2>&1; }
+
+wifi()  { nmcli -g GENERAL.CONNECTION device show wlan0 2>/dev/null | head -n 1; }
+web()   { curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$CHECK_URL"; }
+synced() { [ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null)" = yes ]; }
+
+wait_clock() {  # HTTPS needs the right time, and the Pi has no clock battery
+    local i
+    for i in $(seq 1 12); do
+        synced && { note "clock synced: $(date '+%Y-%m-%d %H:%M:%S %Z')"; return 0; }
+        [ "$i" = 1 ] && note "waiting up to 60 s for the clock to sync..."
+        sleep 5
+    done
+    note "the clock still isn't synced ($(date)); HTTPS uploads may fail with certificate errors"
+    return 1
+}
+
+# ---- the camera ----
+
+backup_clip() {  # a clip you put on the card as demo.mp4 (or .mov, .h264), if any
+    local f
+    for f in "$CARD_DIR"/demo.mp4 "$CARD_DIR"/demo.mov "$CARD_DIR"/demo.h264; do
+        [ -n "$CARD_DIR" ] && [ -f "$f" ] && { echo "$f"; return; }
+    done
+}
+
+VID=""; STILL=""
+find_camera_apps() {
+    VID=$(command -v rpicam-vid || command -v libcamera-vid)
+    STILL=$(command -v rpicam-still || command -v libcamera-still)
+    [ -n "$VID" ] && [ -n "$STILL" ]
+}
+
+camera_hint() {  # LOGFILE
+    if grep -qi 'in use by another process\|Pipeline handler in use' "$1"; then
+        note "the camera is busy: another program has it. Check: systemctl status autorecord.service"
+        note "(install.sh turns it off), or stop it: sudo systemctl stop autorecord.service"
+    elif grep -qi 'no cameras available' "$1"; then
+        note "no camera found: power off, reseat the ribbon cable at both ends (README step 3)"
+    elif grep -qi 'frontend has timed out' "$1"; then
+        note "the camera answers but sends no pictures: a cable or camera fault (swap the cable, then the camera)"
+    else
+        tail -n 5 "$1" | sed 's/^/     /'
+    fi
+}
+
+record() {  # SECONDS NAME: records NAME.mp4 (or NAME.h264) and NAME.jpg in $MEDIA; prints the files
+    local secs=$1 base=$MEDIA/$2 log=$MEDIA/.camera.log ok=""
+    mkdir -p "$MEDIA"
+    find_camera_apps || { note "no rpicam-vid/rpicam-still (or libcamera-*): the camera software is missing" >&2; return 1; }
+    echo "${B}\$ $(basename "$VID") -t ${secs}000 -n --width 1920 --height 1080 --framerate 30 -b 4000000 --codec libav -o $base.mp4${N}" >&2
+    if "$VID" -t "${secs}000" -n --width 1920 --height 1080 --framerate 30 -b 4000000 \
+            --codec libav -o "$base.mp4" > "$log" 2>&1 && [ -s "$base.mp4" ]; then
+        ok=$base.mp4
+    elif grep -qi 'in use\|no cameras available\|timed out\|failed to acquire' "$log"; then
+        rm -f "$base.mp4"
+    else
+        rm -f "$base.mp4"
+        note "no MP4 support here; recording raw H.264 instead" >&2
+        if "$VID" -t "${secs}000" -n --width 1920 --height 1080 --framerate 30 -b 4000000 \
+                -o "$base.h264" > "$log" 2>&1 && [ -s "$base.h264" ]; then
+            ok=$base.h264
+            if have ffmpeg && ffmpeg -loglevel error -y -framerate 30 -i "$base.h264" -c copy "$base.mp4" 2>/dev/null; then
+                ok=$base.mp4; rm -f "$base.h264"
+            fi
+        fi
+    fi
+    if [ -z "$ok" ]; then
+        note "the video didn't record:" >&2; camera_hint "$log" >&2
+        return 1
+    fi
+    echo "${B}\$ $(basename "$STILL") -n -t 1500 --width 2304 --height 1296 -o $base.jpg${N}" >&2
+    "$STILL" -n -t 1500 --width 2304 --height 1296 -o "$base.jpg" > "$log" 2>&1 || rm -f "$base.jpg"
+    echo "$ok"
+    [ -s "$base.jpg" ] && echo "$base.jpg"
+    return 0
+}
+
+do_camera() {
+    title "Camera test on $HOST (3 s clip and a photo, no upload)"
+    local files
+    find_camera_apps && show "$(command -v rpicam-hello || command -v libcamera-hello)" --list-cameras
+    files=$(record 3 "test-$HOST-$(date +%Y%m%d-%H%M%S)") || return 1
+    show ls -l $files
+    note "the camera works. Copy a file to the laptop to look at it (PowerShell): scp $(id -un)@10.42.0.1:$MEDIA/$(basename "$(echo "$files" | head -n 1)") ."
+}
+
+# ---- Dropbox ----
+
+do_dropbox() {
+    title "Dropbox from $HOST"
+    have rclone || { note "rclone isn't installed: README step 2, then rerun install.sh camera"; return 1; }
+    rclone listremotes 2>/dev/null | grep -qx "$REMOTE:" ||
+        { note "no rclone remote '$REMOTE': copy rclone.conf onto the card (README step 1), rerun install.sh camera"; return 1; }
+    note "on $(wifi); internet check: HTTP $(web) (204 means open internet)"
+    wait_clock
+    local f=$MEDIA/hello-from-$HOST-$(date +%Y%m%d-%H%M%S).txt
+    mkdir -p "$MEDIA"
+    echo "Uploaded by $HOST at $(date) over $(wifi)." > "$f"
+    show rclone copy "$f" "$REMOTE:$FOLDER" || { note "upload failed: see the error above, and 'If something goes wrong' in docs/final-demo.md"; return 1; }
+    show rclone ls "$REMOTE:$FOLDER"
+    note "Dropbox works from $HOST: open the $FOLDER folder at dropbox.com to see $(basename "$f")"
+}
+
+# ---- the demos ----
+
+demo1() {
+    if [ "$ROLE" = relay ]; then
+        title "Demo 1: the relay ($HOST joins $(get UPLINK) and shares it as nestrelay)"
+        show nestrelay status
+        note "the uplink line shows $(get UPLINK); camera10 is listed under the devices"
+        return
+    fi
+    title "Demo 1: the relay ($HOST gets online only through camera11)"
+    show nmcli -t -f DEVICE,STATE,CONNECTION device status
+    note "wlan0 is on nestrelay (camera11's network), not on UCONN-GUEST"
+    show ip -4 -brief address show wlan0
+    show ip route get 1.1.1.1
+    note "the route to the internet goes via 192.168.77.1: camera11"
+    if have tracepath; then
+        echo "${B}\$ tracepath -n -m 3 1.1.1.1${N}"; timeout 20 tracepath -n -m 3 1.1.1.1
+        note "hop 1 is camera11 (192.168.77.1), hop 2 is UConn's network: two NATs"
+    fi
+    echo "${B}\$ curl -s -o /dev/null -w '%{http_code}' $CHECK_URL${N}"; echo "$(web)"
+    note "204 means camera10 reached the internet"
+    [ -x /usr/local/bin/relayprobe ] && show relayprobe status
+}
+
+demo2() {
+    local label=demo-relay
+    [ "$ROLE" = relay ] && label=demo-direct
+    title "Demo 2: speed test on $HOST ($label; about 30 s, up to 50 MB each way)"
+    show sudo speedcheck here "$label"
+    show speedcheck show
+    note "Nov 11 for reference (camera14 relaying for camera11): 14.6 down and 25.4 up direct, 7.6 and 14.2 through the relay (Mbit/s)"
+}
+
+laptop_lines() {
+    echo "  Window 1 (replies):  curl.exe -s \"$NTFY/$TOPIC-reply/raw?since=10m\""
+    echo "  Window 2 (commands): curl.exe -d $1 $NTFY/$TOPIC"
+}
+
+demo3() {
+    [ "$ROLE" = camera ] || { note "Demo 3 runs on camera10"; return; }
+    title "Demo 3: remote commands to $HOST (through ntfy.sh, behind two NATs)"
+    echo "${B}\$ systemctl is-active nestbox-cmdlisten${N}"; systemctl is-active nestbox-cmdlisten
+    echo "From the laptop (PowerShell, any network with internet, nestrelay too):"
+    laptop_lines ping
+    echo "  then:                curl.exe -d status $NTFY/$TOPIC"
+    note "expect 'pong', then a status line with 'network nestrelay'. Never send 'home' (it leaves the relay)"
+}
+
+demo4() {
+    [ "$ROLE" = camera ] || { note "Demo 4 runs on camera10"; return; }
+    title "Demo 4: a ${CLIP} s video from $HOST's camera to Dropbox, through the relay"
+    local files name fallback
+    wait_clock
+    name=$HOST-$(date +%Y%m%d-%H%M%S)
+    if ! files=$(record "$CLIP" "$name"); then
+        fallback=$(backup_clip)
+        [ -n "$fallback" ] || { note "nothing to upload"; return 1; }
+        note "using the backup clip from the card, $(basename "$fallback"): SAY that it's not from this camera"
+        mkdir -p "$MEDIA"; cp "$fallback" "$MEDIA/backup-$(basename "$fallback")"
+        files=$MEDIA/backup-$(basename "$fallback")
+    fi
+    show ls -l $files
+    for f in $files; do
+        show rclone copy "$f" "$REMOTE:$FOLDER" -P --stats-one-line || note "upload of $(basename "$f") failed"
+    done
+    show rclone ls "$REMOTE:$FOLDER"
+    note "open dropbox.com, folder $FOLDER, and play $(basename "$(echo "$files" | head -n 1)"); the traffic went camera10 -> camera11 -> UCONN-GUEST"
+}
+
+finale() {
+    title "Finale"
+    if [ "$ROLE" = camera ]; then
+        echo "From the laptop, window 2:"
+        echo "  curl.exe -d shutdown $NTFY/$TOPIC"
+        note "window 1 shows 'shutting down', and camera10's green light goes off"
+    else
+        echo "After camera10 is off, on camera11: sudo nestrelay stop   (it returns to its own hotspot)"
+    fi
+}
+
+do_check() {
+    title "Ready check on $HOST (role: $ROLE)"
+    echo "  WiFi: $(wifi)"
+    echo "  Address: $(ip -4 -brief address show wlan0 2>/dev/null | awk '{print $3}')"
+    echo "  Internet check: HTTP $(web) (204 = open internet)"
+    if synced; then echo "  Clock: synced"; else echo "  Clock: NOT synced yet"; fi
+    if [ "$ROLE" = relay ]; then
+        systemctl is-enabled --quiet nestbox-relay 2>/dev/null && echo "  Relay at boot: on" || echo "  Relay at boot: OFF"
+        nestrelay status
+    else
+        echo "  Commands (cmdlisten): $(systemctl is-active nestbox-cmdlisten 2>/dev/null), topic $TOPIC"
+        systemctl is-enabled --quiet nestbox-join 2>/dev/null && echo "  Join nestrelay at boot: on" || echo "  Join nestrelay at boot: off"
+        if have rclone && rclone listremotes 2>/dev/null | grep -qx "$REMOTE:"; then
+            echo "  Dropbox: remote '$REMOTE' set up (test it: final-demo dropbox)"
+        else
+            echo "  Dropbox: NOT set up"
+        fi
+        systemctl is-active --quiet autorecord.service 2>/dev/null && echo "  autorecord.service is RUNNING: it holds the camera"
+        local cam
+        cam=$(command -v rpicam-hello || command -v libcamera-hello)
+        if [ -n "$cam" ]; then
+            "$cam" --list-cameras 2>&1 | grep '^[0-9] : ' | sed 's/^/  Camera: /' | grep . || echo "  Camera: NONE found"
+        else
+            echo "  Camera: no camera software"
+        fi
+        relayprobe status 2>/dev/null | head -n 2 | sed 's/^/  /'
+        [ -n "$(backup_clip)" ] && echo "  Backup clip on the card: $(basename "$(backup_clip)")"
+    fi
+}
+
+case "${1:-all}" in
+    check) do_check ;;
+    camera) do_camera ;;
+    dropbox) do_dropbox ;;
+    1) demo1 ;;
+    2) demo2 ;;
+    3) demo3 ;;
+    4) demo4 ;;
+    finale) finale ;;
+    all)
+        demo1; pause "Demo 2 (speed)"
+        demo2
+        if [ "$ROLE" = camera ]; then
+            pause "Demo 3 (remote commands)"; demo3
+            pause "Demo 4 (video to Dropbox)"; demo4
+        fi
+        pause "the finale"; finale
+        ;;
+    *) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac

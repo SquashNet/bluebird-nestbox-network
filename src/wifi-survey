@@ -1,0 +1,428 @@
+#!/usr/bin/env python3
+# /usr/local/bin/wifi-survey
+"""WiFi range survey for nest box sites, run on the camera Pi itself so it
+measures the Pi's own antenna at the box.
+
+  sudo wifi-survey scan SITE   3 scans, 10 s apart: every network heard and its signal
+  sudo wifi-survey test SITE   joins the uplink network for about 2 minutes, checks that
+                               it really works, then goes back to the previous connection
+  sudo wifi-survey watch       live uplink signal every 10 s while you walk (Ctrl+C stops)
+  wifi-survey show             latest results
+
+SITE is a short label with no spaces, ideally the lab's box ID (for example HBH-07).
+Results: /var/log/wifi-survey/scan.csv and /var/log/wifi-survey/test.csv
+Signal is in dBm (closer to 0 is stronger). Guide used for the verdicts
+(MetaGeek, "suggestions only"): -67 very good, -70 okay, -80 not good, -90 unusable.
+"""
+
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import time
+from datetime import datetime
+
+# Change these if your names differ. List profiles with: nmcli -t -f NAME,TYPE connection show
+TARGET_SSID = "UCONN-GUEST"   # network to measure
+UPLINK_CON = "UCONN-GUEST"    # NetworkManager profile that joins it
+IFACE = "wlan0"
+UPLOAD_URL = ""               # optional HTTPS URL that accepts a POST, for an upload speed test
+SSH_CHECK = ("github.com", 22)      # a server that answers SSH, for the outbound SSH check
+NTP_CHECK = ("pool.ntp.org", 123)   # a time server, for the time sync check
+OUT = "/var/log/wifi-survey"
+SELF = os.path.realpath(__file__)
+SCAN_HEAD = "time,site,round,ssid,bssid,channel,signal_dbm"
+TEST_HEAD = ("time,site,joined,join_s,bssid,signal_dbm,tx_rate_mbps,ip,gw_loss_pct,gw_rtt_ms,"
+             "internet_http,dns,ssh_port22,ntp,upload_mbps")
+
+
+def die(msg):
+    print(msg, file=sys.stderr)
+    sys.exit(1)
+
+
+def need_root():
+    if os.geteuid() != 0:
+        die("Run it with sudo.")
+
+
+def now():
+    return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+
+def sleep(seconds):
+    time.sleep(seconds)
+
+
+def read(path, default=""):
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return default
+
+
+def append(path, line):
+    with open(path, "a") as f:
+        f.write(line + "\n")
+
+
+def cmd_out(*cmd):
+    try:
+        return subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                              text=True).stdout
+    except OSError:
+        return ""
+
+
+def cmd_ok(*cmd):
+    try:
+        return subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+    except OSError:
+        return False
+
+
+def first_line(text):
+    lines = text.splitlines()
+    return lines[0] if lines else ""
+
+
+def usage():
+    print(__doc__.strip())
+
+
+def table(rows):
+    widths = [max(len(r[i]) for r in rows if i < len(r)) for i in range(max(map(len, rows)))]
+    for r in rows:
+        print("  ".join(f.ljust(widths[i]) for i, f in enumerate(r)).rstrip())
+
+
+def csv_field(s):
+    """Quotes a CSV field. A leading = + - @ gets a ' so spreadsheets do not run it as a formula."""
+    if s[:1] in ("=", "+", "-", "@"):
+        s = "'" + s
+    return '"%s"' % s.replace('"', '""')
+
+
+def verdict(dbm):
+    if dbm == "" or dbm is None:
+        return "not heard"
+    d = int(float(dbm))
+    if d >= -67:
+        return "very good"
+    if d >= -70:
+        return "okay"
+    if d >= -80:
+        return "weak, unreliable"
+    return "very weak, may not join"
+
+
+def check_site(site):
+    if not site:
+        die("Give a site label, for example: sudo wifi-survey scan HBH-07")
+    if re.search(r"[\s,]", site):
+        die("Site label must not contain spaces or commas.")
+
+
+def channel(freq):
+    if 2412 <= freq <= 2472:
+        return (freq - 2407) // 5
+    if freq == 2484:
+        return 14
+    if 5000 <= freq < 5900:
+        return (freq - 5000) // 5
+    return 0
+
+
+def scan_once():
+    """One scan. Returns (bssid, dBm, channel, ssid) for every network heard."""
+    raw = ""
+    for _attempt in range(3):
+        try:
+            p = subprocess.run(["iw", "dev", IFACE, "scan"], stdout=subprocess.PIPE,
+                               stderr=subprocess.DEVNULL, text=True)
+            raw = p.stdout if p.returncode == 0 else ""
+        except OSError:
+            raw = ""
+        if raw:
+            break
+        sleep(2)
+    if not raw:
+        # Scanner busy, or the Pi is running its own hotspot: ask NetworkManager
+        # for a scan, then read the results it collected.
+        cmd_ok("nmcli", "device", "wifi", "rescan", "ifname", IFACE)
+        sleep(6)
+        raw = cmd_out("iw", "dev", IFACE, "scan", "dump")
+    found, cur = [], None
+
+    def flush():
+        if cur and cur["bssid"] and cur["sig"] is not None and cur["age"] <= 20000:
+            found.append((cur["bssid"], cur["sig"], channel(cur["freq"]), cur["ssid"]))
+
+    for line in raw.splitlines():
+        if line.startswith("BSS "):
+            flush()
+            cur = {"bssid": line.split()[1][:17], "sig": None, "freq": 0, "ssid": "", "age": 0}
+            continue
+        if cur is None:
+            continue
+        m = re.match(r"[ \t]+last seen: ([0-9]+) ms ago", line)
+        if m:
+            cur["age"] = int(m.group(1))
+        elif re.match(r"[ \t]+freq:", line):
+            cur["freq"] = int(float(line.split()[1]))
+        elif re.match(r"[ \t]+signal:", line):
+            cur["sig"] = int(float(line.split()[1]))
+        elif re.match(r"[ \t]+SSID:", line):
+            cur["ssid"] = re.sub(r"^[ \t]+SSID: ?", "", line)
+    flush()
+    return found
+
+
+def do_scan(site):
+    need_root()
+    check_site(site)
+    if not shutil.which("iw"):
+        die("iw is missing. Install it with: sudo apt install iw")
+    os.makedirs(OUT, exist_ok=True)
+    scan_csv = os.path.join(OUT, "scan.csv")
+    if not read(scan_csv):
+        append(scan_csv, SCAN_HEAD)
+    heard = []
+    cmd_ok("nmcli", "radio", "wifi", "on")
+    sleep(3)
+    for rnd in (1, 2, 3):
+        print("Scan %d of 3..." % rnd, flush=True)
+        for bssid, dbm, ch, ssid in scan_once():
+            heard.append((rnd, bssid, dbm, ch, ssid))
+            append(scan_csv, "%s,%s,%d,%s,%s,%d,%d" % (now(), csv_field(site), rnd, csv_field(ssid),
+                                                       bssid, ch, dbm))
+        if rnd < 3:
+            sleep(10)
+    n_all = len({h[1] for h in heard})
+    print()
+    print("Site %s, %s. Networks heard: %d" % (site, now(), n_all))
+    if n_all == 0:
+        print("Nothing heard. While the Pi runs its own hotspot it may not be able")
+        print("to scan; use this instead: sudo wifi-survey test %s" % site)
+        return 1
+    aps = {}
+    for _rnd, bssid, dbm, ch, ssid in heard:
+        if ssid != TARGET_SSID:
+            continue
+        a = aps.setdefault(bssid, {"n": 0, "sum": 0, "best": dbm, "ch": ch})
+        a["n"] += 1
+        a["sum"] += dbm
+        a["best"] = max(a["best"], dbm)
+        a["ch"] = ch
+    if aps:
+        print("%s access points heard:" % TARGET_SSID)
+        print("  %-17s  %8s  %7s  %5s  %7s" % ("AP (BSSID)", "best dBm", "avg dBm", "heard", "channel"))
+        ranked = sorted(aps.items(), key=lambda kv: -kv[1]["best"])
+        for bssid, a in ranked:
+            print("  %-17s  %8d  %7.0f  %3d/3  %7d" % (bssid, a["best"], a["sum"] / a["n"], a["n"], a["ch"]))
+        best = ranked[0][1]["best"]
+        print("Verdict: strongest %s signal %d dBm, %s." % (TARGET_SSID, best, verdict(best)))
+        print("Next: sudo wifi-survey test %s" % site)
+    else:
+        print("Verdict: %s not heard here." % TARGET_SSID)
+    return 0
+
+
+def ssh_answers():
+    """True when a server's SSH banner comes back over port 22 (outbound SSH allowed)."""
+    try:
+        with socket.create_connection(SSH_CHECK, timeout=10) as s:
+            s.settimeout(10)
+            return s.recv(7) == b"SSH-2.0"
+    except OSError:
+        return False
+
+
+def ntp_answers():
+    """True when one NTP request gets a full 48 byte answer (time sync allowed)."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.settimeout(5)
+            s.sendto(b"\x1b" + 47 * b"\0", NTP_CHECK)
+            return len(s.recv(48)) == 48
+    except OSError:
+        return False
+
+
+def test_worker(site):
+    """The actual test. Runs as its own systemd unit so it finishes even if
+    your SSH session drops when the Pi leaves its hotspot."""
+    os.makedirs(OUT, exist_ok=True)
+    test_csv = os.path.join(OUT, "test.csv")
+    if not read(test_csv):
+        append(test_csv, TEST_HEAD)
+    bssid = dbm = rate = ip4 = gw = loss = rtt = web = up = ""
+    dns = ssh22 = ntp = "no"
+    prev = first_line(cmd_out("nmcli", "-g", "GENERAL.CONNECTION", "device", "show", IFACE))
+    if prev == "--":
+        prev = ""
+    cmd_ok("nmcli", "radio", "wifi", "on")
+    sleep(3)
+    joined = "no"
+    for attempt in (1, 2, 3):      # the first try can fail while the radio is still busy
+        print("Joining %s (try %d)..." % (UPLINK_CON, attempt), flush=True)
+        t0 = time.time()
+        if cmd_ok("nmcli", "--wait", "45", "connection", "up", UPLINK_CON):
+            joined = "yes"
+            break
+        sleep(10)
+    join_s = int(time.time() - t0)
+
+    if joined == "yes":
+        sleep(3)
+        for line in cmd_out("iw", "dev", IFACE, "link").splitlines():
+            w = line.split()
+            if not w:
+                continue
+            if line.startswith("Connected to") and len(w) > 2 and not bssid:
+                bssid = w[2]
+            elif w[0] == "signal:" and len(w) > 1 and not dbm:
+                dbm = w[1]
+            elif w[:2] == ["tx", "bitrate:"] and len(w) > 2 and not rate:
+                rate = w[2]
+        ip4 = first_line(cmd_out("nmcli", "-g", "IP4.ADDRESS", "device", "show", IFACE))
+        route = first_line(cmd_out("ip", "-4", "route", "show", "default", "dev", IFACE)).split()
+        gw = route[2] if len(route) > 2 else ""
+        if gw:
+            print("Pinging the access point's gateway 20 times...", flush=True)
+            p = cmd_out("ping", "-c", "20", "-i", "0.5", "-W", "2", "-q", gw)
+            m = re.search(r"([0-9.]+)% packet loss", p)
+            loss = m.group(1) if m else ""
+            for line in p.splitlines():
+                if line.startswith(("rtt", "round-trip")):
+                    parts = line.split("/")
+                    rtt = parts[4] if len(parts) > 4 else ""
+        print("Checking internet, DNS, outbound SSH and time sync...", flush=True)
+        web = cmd_out("curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", "--max-time", "10",
+                      "http://connectivitycheck.gstatic.com/generate_204").strip()
+        dns = "yes" if cmd_ok("getent", "hosts", "uconn.edu") else "no"
+        ssh22 = "yes" if ssh_answers() else "no"
+        ntp = "yes" if ntp_answers() else "no"
+        if UPLOAD_URL:
+            print("Uploading 5 MB to %s..." % UPLOAD_URL, flush=True)
+            try:
+                speed = subprocess.run(
+                    ["curl", "-s", "-o", "/dev/null", "-w", "%{speed_upload}", "--max-time", "60",
+                     "--data-binary", "@-", UPLOAD_URL], input=os.urandom(5000000),
+                    stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout.decode()
+                up = "%.1f" % (float(speed) * 8 / 1000000)
+            except (OSError, ValueError):
+                up = ""
+        cmd_ok("nmcli", "connection", "down", UPLINK_CON)
+
+    if prev and prev != UPLINK_CON:
+        print("Going back to %s..." % prev, flush=True)
+        cmd_ok("nmcli", "--wait", "30", "connection", "up", prev)
+
+    append(test_csv, ",".join([now(), csv_field(site), joined, str(join_s), bssid, dbm, rate, ip4,
+                               loss, rtt, web, dns, ssh22, ntp, up]))
+    print()
+    print("Site %s, %s" % (site, now()))
+    if joined != "yes":
+        print("Could not join %s in 3 tries." % UPLINK_CON)
+        return 1
+    print("Joined %s in %d s. AP %s, signal %s dBm (%s), link rate %s Mbit/s"
+          % (UPLINK_CON, join_s, bssid, dbm or "?", verdict(dbm), rate or "?"))
+    print("Gateway ping: %s%% lost, %s ms average" % (loss or "?", rtt or "?"))
+    if web == "204":
+        print("Internet: open (got 204)")
+    elif web in ("000", ""):
+        print("Internet: no answer")
+    else:
+        print("Internet: got %s instead of 204, so a sign-in page is probably in the way" % web)
+    print("DNS: %s   Outbound SSH (port 22): %s   Time sync: %s" % (dns, ssh22, ntp))
+    if up:
+        print("Upload: %s Mbit/s" % up)
+    return 0
+
+
+def do_test(site):
+    need_root()
+    check_site(site)
+    if os.environ.get("WIFI_SURVEY_WORKER") == "1":
+        return test_worker(site)
+    unit = "wifi-survey-%d" % time.time()
+    if subprocess.run(["systemd-run", "--quiet", "--unit=" + unit, "--collect",
+                       "--setenv=WIFI_SURVEY_WORKER=1", SELF, "test", site]).returncode != 0:
+        die("Could not start the test.")
+    print("Test started, about 2 minutes. If you are connected through the Pi's own")
+    print("hotspot, your SSH session drops now; reconnect after about 3 minutes")
+    print("and run: wifi-survey show", flush=True)
+    try:
+        follow = subprocess.Popen(["journalctl", "-f", "-o", "cat", "-u", unit], stderr=subprocess.DEVNULL)
+    except OSError:
+        follow = None
+    sleep(1)
+    while cmd_ok("systemctl", "is-active", "--quiet", unit):
+        sleep(2)
+    sleep(2)
+    if follow:
+        follow.terminate()
+        follow.wait()
+    return 0
+
+
+def do_watch():
+    need_root()
+    if not shutil.which("iw"):
+        die("iw is missing. Install it with: sudo apt install iw")
+    cmd_ok("nmcli", "radio", "wifi", "on")
+    print("Live %s signal about every 10 s. Ctrl+C stops." % TARGET_SSID, flush=True)
+    try:
+        while True:
+            mine = [s for s in scan_once() if s[3] == TARGET_SSID]
+            t = datetime.now().strftime("%H:%M:%S")
+            if not mine:
+                print("%s  %s not heard" % (t, TARGET_SSID), flush=True)
+            else:
+                bssid, best, ch, _ = max(mine, key=lambda s: s[1])
+                bar = min(max((best + 90) // 2, 0), 30)
+                print("%s  %4d dBm  ch %2d  %s APs  %-30s %s"
+                      % (t, best, ch, len(mine), "#" * bar, verdict(best)), flush=True)
+            sleep(4)
+    except KeyboardInterrupt:
+        return 0
+
+
+def do_show():
+    test_rows = read(os.path.join(OUT, "test.csv")).splitlines()
+    scan_rows = read(os.path.join(OUT, "scan.csv")).splitlines()
+    if test_rows:
+        print("Latest tests:")
+        table([r.split(",") for r in test_rows[:1] + test_rows[1:][-5:]])
+        print()
+    if scan_rows:
+        print("Latest scan rows for %s:" % TARGET_SSID)
+        mine = [r for r in scan_rows[1:] if ',"%s",' % TARGET_SSID in r]
+        table([r.split(",") for r in scan_rows[:1] + mine[-9:]])
+    if not test_rows and not scan_rows:
+        print("No results yet.")
+    return 0
+
+
+def main(argv):
+    sys.stdout.reconfigure(line_buffering=True)
+    cmd = argv[0] if argv else ""
+    arg = argv[1] if len(argv) > 1 else ""
+    if cmd == "scan":
+        return do_scan(arg)
+    if cmd == "test":
+        return do_test(arg)
+    if cmd == "watch":
+        return do_watch()
+    if cmd == "show":
+        return do_show()
+    usage()
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+"""Stand-in for systemctl, for tests only. A unit counts as running while the file
+$FAKE_STATE/systemd/active-UNIT exists (the fake systemd-run makes it).
+Strips a ".service" ending so "nestrelay-log" and "nestrelay-log.service" match.
+"""
+import os
+import sys
+
+from nestbox_fakes import log_call
+
+ARGS = sys.argv[1:]
+log_call("systemctl", ARGS)
+D = os.path.join(os.environ["FAKE_STATE"], "systemd")
+os.makedirs(D, exist_ok=True)
+cmd = ARGS[0] if ARGS else ""
+quiet = any(a in ("--quiet", "-q") for a in ARGS[1:])
+units = [a[:-8] if a.endswith(".service") else a for a in ARGS[1:] if not a.startswith("-")]
+if cmd == "is-active":
+    rc = 0
+    for u in units:
+        if os.path.exists(os.path.join(D, "active-" + u)):
+            if not quiet:
+                print("active")
+        else:
+            if not quiet:
+                print("inactive")
+            rc = 3
+    sys.exit(rc)
+if cmd == "stop":
+    for u in units:
+        try:
+            os.remove(os.path.join(D, "active-" + u))
+        except OSError:
+            pass
+elif cmd not in ("restart", "start", "reset-failed", "daemon-reload", "enable", "disable", "poweroff"):
+    print("fake systemctl: unsupported command " + cmd, file=sys.stderr)
+    sys.exit(1)

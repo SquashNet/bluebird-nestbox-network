@@ -1,0 +1,341 @@
+#!/usr/bin/env python3
+# /usr/local/bin/loralink
+"""LoRa link between Pis. Each Pi has a LilyGO T-Beam (with Meshtastic firmware) on
+its USB port, and the boards talk to each other by radio. No WiFi is needed.
+
+  loralink setup                first board: US band, this Pi's name, and a new
+                                private channel. Prints the command for the others
+  loralink setup LINK           every other board: joins that same channel
+  loralink listen [MINUTES]     stays on: logs what it hears and answers ping and
+                                status. With MINUTES it also sends this Pi's own
+                                status that often
+  loralink ping NAME [COUNT] [PLACE]
+                                asks NAME (a Pi's hostname) to answer COUNT times
+                                (default 10) and prints the loss and the signal in
+                                both directions. PLACE goes in the log, for example
+                                box20
+  loralink status NAME          asks NAME (or "all") for its status
+  loralink show                 the last 20 lines of the log
+
+A board takes one program at a time: stop "listen" on a Pi before you run ping or
+status on that same Pi. Log: ~/loralink.csv
+Status messages are passed on by other boards (up to 3 times). Pings are not, so a
+ping tests the direct link.
+
+LoRa is for short status messages. One line takes about 1 s to send, so it can't
+carry video.
+"""
+
+import csv
+import os
+import queue
+import random
+import re
+import shutil
+import socket
+import statistics
+import subprocess
+import sys
+import time
+from datetime import datetime
+
+# ---- Settings ----
+CHANNEL = "nestbox"            # name of the private channel "setup" makes (up to 11 letters)
+GAP = 3                        # seconds between two messages (the boards take one every 2 s)
+WAIT = 15                      # seconds to wait for an answer
+RESTART = 20                   # seconds a board gets to restart after setup
+LOG = os.path.expanduser("~/loralink.csv")
+HEAD = ["time", "direction", "node", "message", "rssi_dbm", "snr_db", "place"]
+UPTIME = "/proc/uptime"
+TEMP = "/sys/class/thermal/thermal_zone0/temp"
+ME = socket.gethostname()
+
+# On the 32-bit Raspberry Pi OS the library's faster mode turns numbers over 2 billion negative,
+# and then about half of all connections fail. The plain Python mode doesn't.
+os.environ["PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION"] = "python"
+
+NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,62}")
+PLACE_RE = re.compile(r"[A-Za-z0-9_-]{1,32}")
+LINE_RE = re.compile(r"([A-Za-z0-9][A-Za-z0-9-]{0,62})> (.*)", re.S)   # "camera10> ping camera11 1"
+
+
+def die(msg):
+    print(msg, file=sys.stderr)
+    sys.stderr.flush()
+    os._exit(1)                # the library's reader thread would keep a normal exit waiting
+
+
+def read(path, default=""):
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return default
+
+
+def log_row(direction, node, message, rssi="", snr="", place=""):
+    new = not os.path.exists(LOG)
+    with open(LOG, "a", newline="") as f:
+        w = csv.writer(f)
+        if new:
+            w.writerow(HEAD)
+        w.writerow([datetime.now().strftime("%Y-%m-%d %H:%M:%S"), direction, node, message,
+                    rssi, snr, place])
+
+
+def middle(values):
+    return "%.1f" % statistics.median(values) if values else "?"
+
+
+# ---- The board ----
+
+def open_board():
+    """Opens the T-Beam on this Pi's USB port. LORALINK_TCP=HOST:PORT opens a simulated board."""
+    from meshtastic import util
+    from meshtastic.serial_interface import SerialInterface
+    from meshtastic.tcp_interface import TCPInterface
+    tcp = os.environ.get("LORALINK_TCP", "")
+    port = tcp
+    try:
+        if tcp:
+            return TCPInterface(tcp.split(":")[0], portNumber=int(tcp.split(":")[1]))
+        ports = util.findPorts(True)
+        if not ports:
+            die("No LoRa board on USB. Use a cable that carries data and the Pi's middle USB port "
+                "(not PWR), then look for it with: ls /dev/ttyACM* /dev/ttyUSB*")
+        port = ports[0]
+        return SerialInterface(port)
+    except PermissionError:
+        die("No permission to use %s. Run: sudo usermod -aG dialout $USER   then log in again." % port)
+    except Exception as e:     # the library raises many kinds
+        die("The board on %s doesn't answer (%s). Is another loralink running? Is Meshtastic on it?"
+            % (port, e))
+
+
+class Link:
+    """This Pi's board: sends lines and collects the ones it hears."""
+
+    def __init__(self):
+        from pubsub import pub
+        self.heard, self.lost, self.last = queue.Queue(), False, 0.0
+        pub.subscribe(self.on_text, "meshtastic.receive.text")
+        pub.subscribe(self.on_lost, "meshtastic.connection.lost")
+        self.board = open_board()
+        if not self.board.localNode.localConfig.lora.region:
+            die("This board isn't set up yet, so it doesn't transmit. Run: loralink setup")
+        time.sleep(1)          # drop messages the board kept from before this program started
+        while not self.heard.empty():
+            self.heard.get()
+
+    def on_text(self, packet, interface):
+        text = packet["decoded"].get("text", "")
+        m = LINE_RE.fullmatch(text)
+        node, text = m.groups() if m else (packet.get("fromId") or "?", text)
+        self.heard.put((node, text, packet.get("rxRssi", ""), packet.get("rxSnr", "")))
+
+    def on_lost(self, interface):
+        self.lost = True
+
+    def send(self, text, place="", direct=False):
+        """Sends a line to every board on the channel. direct: other boards don't pass it on."""
+        time.sleep(max(0.0, self.last + GAP - time.monotonic()))
+        self.board.sendData(("%s> %s" % (ME, text)).encode(), portNum=1,     # 1 = text message
+                            hopLimit=0 if direct else None)
+        self.last = time.monotonic()
+        log_row("sent", ME, text, place=place)
+
+    def hear(self, seconds, place=""):
+        """The next line heard within SECONDS as (node, text, rssi, snr), or None."""
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            if self.lost:
+                die("The board stopped answering (unplugged, or out of power).")
+            try:
+                line = self.heard.get(timeout=0.5)
+            except queue.Empty:
+                continue
+            log_row("heard", *line, place=place)
+            return line
+        return None
+
+
+def my_status(link):
+    """This Pi in one short line: uptime, temperature, free storage, power, the board's battery."""
+    minutes = int(float(read(UPTIME, "0").split()[0]) // 60)
+    parts = ["up %dh%02dm" % divmod(minutes, 60)]
+    if read(TEMP).isdigit():
+        parts.append("%d C" % round(int(read(TEMP)) / 1000))
+    parts.append("%.1f GB free" % (shutil.disk_usage("/").free / 1e9))
+    try:
+        text = subprocess.run(["vcgencmd", "get_throttled"], stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL, text=True).stdout.strip()
+        parts.append("LOW VOLTAGE" if int(text.split("=")[1], 16) & 0x10001 else "power ok")
+    except (OSError, IndexError, ValueError):
+        pass
+    volts = ((link.board.getMyNodeInfo() or {}).get("deviceMetrics") or {}).get("voltage")
+    if volts:
+        parts.append("board %.2f V" % volts)
+    return ", ".join(parts)
+
+
+# ---- Commands ----
+
+def do_setup(url):
+    from meshtastic.protobuf import channel_pb2, config_pb2
+    board = open_board()
+    node = board.localNode
+    plain_send = node._sendAdmin
+
+    def slow_send(*args, **kwargs):              # the board drops settings that come too fast
+        time.sleep(1)
+        return plain_send(*args, **kwargs)
+    node._sendAdmin = slow_send
+    node.beginSettingsTransaction()
+    node.setOwner(ME, ME[-4:])
+    node.localConfig.position.gps_mode = config_pb2.Config.PositionConfig.GpsMode.DISABLED
+    node.writeConfig("position")                 # GPS off: saves power, and no location is sent
+    if url:
+        node.setURL(url)                         # the first board's channel, key and band
+    else:
+        node.localConfig.lora.region = config_pb2.Config.LoRaConfig.RegionCode.US
+        node.writeConfig("lora")
+        channel = node.channels[0]
+        channel.role = channel_pb2.Channel.Role.PRIMARY
+        channel.settings.name = CHANNEL
+        channel.settings.psk = os.urandom(32)    # a new secret key
+        node.writeChannel(0)
+    node.commitSettingsTransaction()
+    print("Saving. The board restarts now (%d s)..." % RESTART, flush=True)
+    time.sleep(2)
+    board.close()
+    time.sleep(RESTART)
+    board = open_board()
+    node = board.localNode
+    if board.getLongName() != ME or not node.localConfig.lora.region:
+        die("The board didn't keep the settings. Run this again.")
+    print("Board ready: name %s, band %s, channel %s."
+          % (ME, config_pb2.Config.LoRaConfig.RegionCode.Name(node.localConfig.lora.region),
+             node.channels[0].settings.name))
+    print("On every other Pi run this (it holds the channel's key, so keep it private):")
+    print("  loralink setup '%s'" % node.getURL())
+    board.close()
+    return 0
+
+
+def answer(link, node, text, rssi, snr):
+    """Answers a line that asks this Pi for something."""
+    w = text.split()
+    if len(w) == 3 and w[0] == "ping" and w[1] == ME:
+        link.send("pong %s %s %s %s" % (node, w[2], rssi, snr), direct=True)
+    elif len(w) == 2 and w[0] == "status?" and w[1] in (ME, "all"):
+        if w[1] == "all":
+            time.sleep(random.uniform(0, 5))     # so the Pis don't all answer at once
+        link.send("status " + my_status(link))
+
+
+def do_listen(minutes):
+    link = Link()
+    print("%s is listening%s. Ctrl+C stops." % (ME, " and sends its status every %d min" % minutes
+                                               if minutes else ""), flush=True)
+    due = time.monotonic()
+    while True:
+        if minutes and time.monotonic() >= due:
+            due += minutes * 60
+            link.send("status " + my_status(link))
+        line = link.hear(1)
+        if line:
+            print("%s  %s: %s   (%s dBm, SNR %s)" % ((datetime.now().strftime("%H:%M:%S"),) + line),
+                  flush=True)
+            answer(link, *line)
+
+
+def do_ping(name, count, place):
+    link = Link()
+    run = random.randrange(100, 1000)            # so an old answer can't be counted twice
+    there, here, trips = [], [], []
+    for n in range(1, count + 1):
+        start = time.monotonic()
+        link.send("ping %s %d.%d" % (name, run, n), place, direct=True)
+        start = max(start, link.last)
+        got = None
+        while got is None and time.monotonic() < start + WAIT:
+            line = link.hear(start + WAIT - time.monotonic(), place)
+            if line and line[0] == name and line[1].startswith("pong %s %d.%d " % (ME, run, n)):
+                got = line
+        if got is None:
+            print("%2d  no answer" % n, flush=True)
+            continue
+        trips.append(time.monotonic() - start)
+        far = (got[1].split() + ["", ""])[3:5]
+        there += [float(far[0])] if far[0] else []
+        here += [float(got[2])] if got[2] != "" else []
+        print("%2d  %s heard us at %s dBm (SNR %s), we heard it at %s dBm (SNR %s), %.1f s"
+              % (n, name, far[0] or "?", far[1] or "?", got[2], got[3], trips[-1]), flush=True)
+    print("%d of %d answered (%d%% lost)." % (len(trips), count, round(100 * (count - len(trips)) / count)))
+    if trips:
+        print("Middle values: %s hears us at %s dBm, we hear it at %s dBm, %s s there and back."
+              % (name, middle(there), middle(here), middle(trips)))
+    else:
+        print("Is it running: loralink listen   and did both boards get the same setup LINK?")
+    link.board.close()
+    return 0 if trips else 1
+
+
+def do_status(name):
+    link = Link()
+    link.send("status? " + name)
+    end, seen = time.monotonic() + WAIT, 0
+    while time.monotonic() < end and (name == "all" or not seen):
+        line = link.hear(end - time.monotonic())
+        if line and line[1].startswith("status ") and name in ("all", line[0]):
+            seen += 1
+            print("%s: %s   (%s dBm, SNR %s)" % (line[0], line[1][7:], line[2], line[3]), flush=True)
+    if not seen:
+        print("No answer within %d s. Is it running: loralink listen" % WAIT)
+    link.board.close()
+    return 0 if seen else 1
+
+
+def do_show():
+    lines = read(LOG).splitlines()
+    print("\n".join(lines[:1] + lines[1:][-20:]) if lines else "Nothing logged yet.")
+    return 0
+
+
+def main(argv):
+    cmd, args = (argv[0], argv[1:]) if argv else ("", [])
+    try:
+        if cmd == "setup" and len(args) <= 1:
+            if args and not args[0].startswith("https://meshtastic.org/"):
+                die("LINK is the https://meshtastic.org/... line the first board printed, in quotes.")
+            return do_setup(args[0] if args else "")
+        if cmd == "listen" and len(args) <= 1:
+            if args and not (args[0].isdigit() and 1 <= int(args[0]) <= 1440):
+                die("MINUTES must be 1 to 1440.")
+            return do_listen(int(args[0]) if args else 0)
+        if cmd == "ping" and 1 <= len(args) <= 3:
+            count = args[1] if len(args) > 1 else "10"
+            place = args[2] if len(args) > 2 else ""
+            if not NAME_RE.fullmatch(args[0]):
+                die("NAME is a hostname like camera11.")
+            if not (count.isdigit() and 1 <= int(count) <= 500):
+                die("COUNT must be 1 to 500.")
+            if place and not PLACE_RE.fullmatch(place):
+                die("PLACE: letters, numbers, - and _, for example box20.")
+            return do_ping(args[0], int(count), place)
+        if cmd == "status" and len(args) == 1 and NAME_RE.fullmatch(args[0]):
+            return do_status(args[0])
+        if cmd == "show" and not args:
+            return do_show()
+    except ImportError:
+        die("The LoRa library is missing. Install it with: sudo apt install -y python3-meshtastic")
+    except KeyboardInterrupt:
+        print()
+        sys.stdout.flush()
+        os._exit(0)
+    print(__doc__.strip())
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

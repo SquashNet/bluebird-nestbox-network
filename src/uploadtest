@@ -1,0 +1,434 @@
+#!/usr/bin/env python3
+# /usr/local/bin/uploadtest
+"""Upload speed test for the nest box Pis.
+
+  sudo uploadtest prep [MB]               one-time setup: makes the test file
+                                          (default 100 MB), creates the
+                                          UCONN-GUEST WiFi profile, and prints
+                                          this Pi's MAC address for registration
+  sudo uploadtest addnet SSID [PASSWORD]  saves another WiFi network to upload
+                                          through, such as a relay Pi's network
+                                          (WPA2 with a password, open without);
+                                          it never starts on its own
+  sudo uploadtest run LABEL [HH:MM] [N] [--via NET]
+                                          runs the test in the background: joins
+                                          NET (default UCONN-GUEST), syncs the
+                                          clock, waits until HH:MM (today) if
+                                          given, uploads the test file N times
+                                          (default 3), logs each run, deletes the
+                                          uploaded copies, then returns to this
+                                          Pi's own hotspot. Use "" as HH:MM to
+                                          give N without a start time.
+  uploadtest show                         prints the results
+
+LABEL names the test case (letters, numbers, - and _), for example 1pi, relay1,
+or a box ID. Give every Pi the same HH:MM so they upload at the same time.
+Results: /var/log/uploadtest/results.csv
+Run log:  sudo journalctl -u 'uploadtest-*'
+
+Power: WiFi is busy for the whole upload (CNXSoft measured about +187 mA on a
+Zero 2 W during a WiFi transfer). Data: MB times N per Pi, deleted afterwards.
+"""
+
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import time
+from datetime import datetime
+
+# ---- Settings ----
+DEFAULT_NET = "UCONN-GUEST"  # NetworkManager profile prep creates and run uses by default
+UPLINK_SSID = "UCONN-GUEST"
+REMOTE = "onedrive"          # rclone remote name chosen in 'rclone config'
+REMOTE_DIR = "uploadtest"    # folder on the remote for the test uploads
+LOCK_BSSID = ""              # optional: one access point's BSSID, to put all Pis on it
+NTP_WAIT = 90                # seconds to wait for the clock to sync
+IFACE = "wlan0"
+TESTFILE = "/var/tmp/uploadtest.bin"
+OUT = "/var/log/uploadtest"
+SYS_NET = "/sys/class/net/"
+UPTIME = "/proc/uptime"
+HEADER = ("time,host,label,network,run,late_s,ntp_synced,internet,bssid,signal_dbm,"
+          "tx_rate_mbps,freq_mhz,bytes,seconds,MB_per_s,Mbit_per_s,status")
+SELF = os.path.realpath(__file__)
+
+
+def die(msg):
+    print(msg, file=sys.stderr)
+    sys.exit(1)
+
+
+def need_root():
+    if os.geteuid() != 0:
+        die("Run it with sudo.")
+
+
+def now():
+    return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+
+def sleep(seconds):
+    time.sleep(seconds)
+
+
+def uptime_s():
+    with open(UPTIME) as f:
+        return int(float(f.read().split()[0]))
+
+
+def read(path, default=""):
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return default
+
+
+def cmd_out(*cmd):
+    try:
+        return subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                              text=True).stdout
+    except OSError:
+        return ""
+
+
+def cmd_rc(*cmd, quiet=True):
+    """Runs a command and returns its exit status. With quiet=False its output is shown."""
+    out = subprocess.DEVNULL if quiet else None
+    try:
+        return subprocess.run(cmd, stdout=out, stderr=out).returncode
+    except OSError:
+        return 127
+
+
+def cmd_ok(*cmd, quiet=True):
+    return cmd_rc(*cmd, quiet=quiet) == 0
+
+
+def first_line(text):
+    lines = text.splitlines()
+    return lines[0] if lines else ""
+
+
+def have_profile(name):
+    return name in cmd_out("nmcli", "-t", "-f", "NAME", "connection", "show").splitlines()
+
+
+def usage():
+    print(__doc__.strip())
+
+
+def table(rows):
+    widths = [max(len(r[i]) for r in rows if i < len(r)) for i in range(max(map(len, rows)))]
+    for r in rows:
+        print("  ".join(f.ljust(widths[i]) for i, f in enumerate(r)).rstrip())
+
+
+def rclone_as(user, *args, quiet=True):
+    """Runs rclone as the normal user, so it uses that user's rclone config."""
+    home = ""
+    fields = first_line(cmd_out("getent", "passwd", user)).split(":")
+    if len(fields) > 5:
+        home = fields[5]
+    return cmd_rc("runuser", "-u", user, "--", "env", "HOME=" + home, "rclone", *args, quiet=quiet)
+
+
+def mac_warning(mac):
+    """A set "locally administered" bit (0x02 in the first byte) means a made-up MAC."""
+    try:
+        return int(mac.split(":")[0], 16) & 0x02 != 0
+    except ValueError:
+        return False
+
+
+def do_prep(args):
+    mb = args[0] if args else "100"
+    user = os.environ.get("SUDO_USER", "")
+    need_root()
+    if not mb.isdigit():
+        die("Size must be a whole number of MB, for example 100.")
+    for tool, pkg in (("rclone", "rclone"), ("iw", "iw"), ("curl", "curl")):
+        if not shutil.which(tool):
+            die("%s is missing. Install it with: sudo apt install -y %s" % (tool, pkg))
+
+    print("Writing a %s MB test file to %s (random data, which doesn't compress, like video)..."
+          % (mb, TESTFILE), flush=True)
+    try:
+        with open(TESTFILE, "wb") as f:
+            for i in range(int(mb)):
+                f.write(os.urandom(1048576))
+                if (i + 1) % 10 == 0:
+                    print("  %d MB" % (i + 1), flush=True)
+        os.chmod(TESTFILE, 0o644)
+    except OSError:
+        die("Could not write %s." % TESTFILE)
+
+    if have_profile(DEFAULT_NET):
+        print("WiFi profile %s already exists." % DEFAULT_NET)
+    else:
+        if not cmd_ok("nmcli", "connection", "add", "type", "wifi", "ifname", IFACE, "con-name",
+                      DEFAULT_NET, "ssid", UPLINK_SSID, "autoconnect", "no",
+                      "802-11-wireless.cloned-mac-address", "permanent"):
+            die("Could not create the %s profile." % DEFAULT_NET)
+        print("Created WiFi profile %s (open network, doesn't start at boot, uses the Pi's real MAC)."
+              % DEFAULT_NET)
+
+    mac = read(SYS_NET + IFACE + "/address")
+    print("MAC address to register for UCONN-GUEST: %s" % mac)
+    if mac_warning(mac):
+        print("Warning: that MAC looks randomized. Run prep again while the Pi is on its own hotspot.")
+
+    remotes = ""
+    if user:
+        home = first_line(cmd_out("getent", "passwd", user)).split(":")
+        home = home[5] if len(home) > 5 else ""
+        remotes = cmd_out("runuser", "-u", user, "--", "env", "HOME=" + home, "rclone", "listremotes")
+    if user and REMOTE + ":" in remotes.splitlines():
+        print("rclone remote '%s' found for %s. Ready." % (REMOTE, user))
+    else:
+        print("No rclone remote named '%s' for %s yet. Run 'rclone config' (without sudo) first."
+              % (REMOTE, user or "this user"))
+    return 0
+
+
+def do_addnet(args):
+    ssid = args[0] if args else ""
+    pw = args[1] if len(args) > 1 else ""
+    need_root()
+    if not ssid:
+        die("Give the network name, for example: sudo uploadtest addnet nestrelay 'PASSWORD'")
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+", ssid):
+        die("Network name: letters, numbers, dot, - and _ only.")
+    if pw and not 8 <= len(pw) <= 63:
+        die("A WPA2 password must be 8 to 63 characters.")
+    if have_profile(ssid) and not cmd_ok("nmcli", "connection", "delete", ssid):
+        die("Could not replace the old %s profile." % ssid)
+    if not cmd_ok("nmcli", "connection", "add", "type", "wifi", "ifname", IFACE, "con-name", ssid,
+                  "ssid", ssid, "autoconnect", "no", "802-11-wireless.cloned-mac-address", "permanent"):
+        die("Could not create the %s profile." % ssid)
+    if pw:
+        # Protected management frames off, as in relayprobe: the relay's WPA2 network has none
+        if not cmd_ok("nmcli", "connection", "modify", ssid, "wifi-sec.key-mgmt", "wpa-psk",
+                      "wifi-sec.pmf", "disable", "wifi-sec.psk", pw, quiet=False):
+            die("Could not set the password on %s." % ssid)
+        print("Saved WiFi profile %s (WPA2, doesn't start at boot)." % ssid)
+    else:
+        print("Saved WiFi profile %s (open network, doesn't start at boot)." % ssid)
+    print("Upload through it with: sudo uploadtest run LABEL --via %s" % ssid)
+    return 0
+
+
+def do_run_start(label, at, runs, net):
+    user = os.environ.get("SUDO_USER", "")
+    need_root()
+    if not user:
+        die("Run it with sudo from your normal login, so rclone uses your config.")
+    if not (os.path.isfile(TESTFILE) and os.path.getsize(TESTFILE) > 0):
+        die("No test file. Run: sudo uploadtest prep")
+    if not have_profile(net):
+        die("No saved WiFi profile named %s. For a relay network, run: sudo uploadtest addnet %s 'PASSWORD'"
+            % (net, net))
+    unit = "uploadtest-%d" % time.time()
+    if not cmd_ok("systemd-run", "--quiet", "--unit=" + unit, "--collect",
+                  "--setenv=UPLOADTEST_WORKER=1", "--setenv=UPLOADTEST_USER=" + user,
+                  SELF, "run", label, at, str(runs), "--via", net, quiet=False):
+        die("Could not start the test.")
+    print("Test '%s' started (%s), uploading through %s." % (label, unit, net))
+    if at:
+        print("The Pi now leaves its hotspot, joins %s, syncs its clock, and uploads at %s." % (net, at))
+    else:
+        print("The Pi now leaves its hotspot, joins %s, and uploads right away." % net)
+    print("Your SSH session will drop. When the test ends, the hotspot comes back.")
+    print("Then reconnect and run: uploadtest show")
+    return 0
+
+
+def wait_for_ntp(limit):
+    end = uptime_s() + limit
+    while True:
+        if cmd_out("timedatectl", "show", "-p", "NTPSynchronized", "--value").strip() == "yes":
+            return True
+        if uptime_s() >= end:
+            return False
+        sleep(2)
+
+
+def link_fields():
+    f = {"bssid": "", "signal": "", "tx": "", "freq": ""}
+    for line in cmd_out("iw", "dev", IFACE, "link").splitlines():
+        w = line.split()
+        if not w:
+            continue
+        if line.startswith("Connected to") and len(w) > 2 and not f["bssid"]:
+            f["bssid"] = w[2]
+        elif w[0] == "signal:" and len(w) > 1 and not f["signal"]:
+            f["signal"] = w[1]
+        elif w[:2] == ["tx", "bitrate:"] and len(w) > 2 and not f["tx"]:
+            f["tx"] = w[2]
+        elif w[0] == "freq:" and len(w) > 1 and not f["freq"]:
+            f["freq"] = w[1]
+    return f
+
+
+def do_run_worker(label, at, runs, net):
+    user = os.environ.get("UPLOADTEST_USER", "")
+    csv_path = os.path.join(OUT, "results.csv")
+    host = socket.gethostname()
+    os.makedirs(OUT, exist_ok=True)
+    # Keep an older results file whose columns differ, instead of mixing the two
+    text = read(csv_path)
+    if text and first_line(text) != HEADER:
+        os.replace(csv_path, os.path.join(OUT, "results-old-%s.csv" % datetime.now().strftime("%Y%m%d-%H%M%S")))
+        text = ""
+    if not text:
+        with open(csv_path, "w") as f:
+            f.write(HEADER + "\n")
+
+    def add_row(fields):
+        with open(csv_path, "a") as f:
+            f.write(",".join(str(x) for x in fields) + "\n")
+
+    prev = first_line(cmd_out("nmcli", "-g", "GENERAL.CONNECTION", "device", "show", IFACE))
+    if prev == "--":
+        prev = ""
+    print("Current connection: %s" % (prev or "none"))
+
+    if LOCK_BSSID:
+        cmd_ok("nmcli", "connection", "modify", net, "802-11-wireless.bssid", LOCK_BSSID, quiet=False)
+
+    cmd_ok("nmcli", "radio", "wifi", "on")
+    sleep(3)
+    joined = False
+    for attempt in (1, 2, 3):
+        print("Joining %s (try %d)..." % (net, attempt))
+        if cmd_ok("nmcli", "--wait", "45", "connection", "up", net, quiet=False):
+            joined = True
+            break
+        sleep(10)
+
+    if joined:
+        # Get the right time from the internet so every Pi agrees on HH:MM
+        cmd_ok("systemctl", "restart", "systemd-timesyncd.service")
+        ntp = "yes" if wait_for_ntp(NTP_WAIT) else "no"
+        print("Clock synced: %s (%s)" % (ntp, now()))
+
+        web = cmd_out("curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", "--max-time", "10",
+                      "http://connectivitycheck.gstatic.com/generate_204").strip()
+        print("Internet check: HTTP %s (204 means open internet)" % (web or "none"))
+
+        late = 0
+        if at:
+            hh, mm = map(int, at.split(":"))
+            start = datetime.now().replace(hour=hh, minute=mm, second=0, microsecond=0).timestamp()
+            if start > time.time():
+                print("Waiting until %s..." % at, flush=True)
+                sleep(start - time.time())
+            else:
+                late = int(time.time() - start)
+                print("Start time %s passed %d s ago on the synced clock; starting now." % (at, late))
+
+        size = os.path.getsize(TESTFILE)
+        for i in range(1, runs + 1):
+            link = link_fields()
+            name = "%s-%s-%d-%d.bin" % (host, label, i, time.time())
+            tstart = now()
+            print("Run %d of %d: uploading %d bytes as %s..." % (i, runs, size, name), flush=True)
+            t0 = time.time()
+            rc = rclone_as(user, "copyto", TESTFILE, "%s:%s/%s" % (REMOTE, REMOTE_DIR, name),
+                           "--retries", "1", "-q", quiet=False)
+            secs = "%.1f" % (time.time() - t0)
+            if rc == 0:
+                s = float(secs)
+                mbs = "%.2f" % (size / 1e6 / s) if s > 0 else ""
+                mbits = "%.1f" % (size * 8 / 1e6 / s) if s > 0 else ""
+                status = "ok"
+                if rclone_as(user, "deletefile", "%s:%s/%s" % (REMOTE, REMOTE_DIR, name),
+                             "--retries", "1", "-q", quiet=False) != 0:
+                    print("Could not delete %s on %s; remove it by hand." % (name, REMOTE))
+            else:
+                mbs = mbits = ""
+                status = "rclone_failed_%d" % rc
+            add_row([tstart, host, label, net, i, late, ntp, web, link["bssid"], link["signal"],
+                     link["tx"], link["freq"], size, secs, mbs, mbits, status])
+            print("Run %d: %s s, %s MB/s (%s)" % (i, secs, mbs or "?", status))
+    else:
+        print("Could not join %s. If it's UCONN-GUEST, check that this Pi's MAC address is registered." % net)
+        add_row([now(), host, label, net, 0, 0, "no", "", "", "", "", "", 0, "", "", "", "join_failed"])
+
+    if LOCK_BSSID:
+        cmd_ok("nmcli", "connection", "modify", net, "802-11-wireless.bssid", "", quiet=False)
+    cmd_ok("nmcli", "connection", "down", net)
+    if prev and prev != net:
+        print("Going back to %s..." % prev)
+        if not cmd_ok("nmcli", "--wait", "30", "connection", "up", prev, quiet=False):
+            print("Could not bring %s back up." % prev)
+    print("Done.")
+    return 0
+
+
+def do_run(args):
+    net, values = DEFAULT_NET, []
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a == "--via":
+            if i + 1 >= len(args):
+                die("--via needs a network name.")
+            net = args[i + 1]
+            i += 2
+            continue
+        if a.startswith("--via="):
+            net = a[6:]
+            i += 1
+            continue
+        values.append(a)
+        i += 1
+    if len(values) > 3:
+        die("Too many values. Usage: sudo uploadtest run LABEL [HH:MM] [N] [--via NET]")
+    label = values[0] if values else ""
+    at = values[1] if len(values) > 1 else ""
+    runs = values[2] if len(values) > 2 and values[2] else "3"
+    if not label:
+        die("Give a label, for example: sudo uploadtest run 3pi 14:30")
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", label):
+        die("Label: letters, numbers, - and _ only.")
+    if at and not re.fullmatch(r"([01][0-9]|2[0-3]):[0-5][0-9]", at):
+        die("Start time must look like 14:30.")
+    if not (runs.isdigit() and int(runs) >= 1):
+        die("Number of runs must be a whole number above 0.")
+    if not net:
+        die("--via needs a network name.")
+    if os.environ.get("UPLOADTEST_WORKER") == "1":
+        return do_run_worker(label, at, int(runs), net)
+    return do_run_start(label, at, int(runs), net)
+
+
+def do_show():
+    text = read(os.path.join(OUT, "results.csv"))
+    if not text:
+        print("No results yet.")
+        return 0
+    table([line.split(",") for line in text.splitlines()])
+    return 0
+
+
+def main(argv):
+    sys.stdout.reconfigure(line_buffering=True)
+    cmd, args = (argv[0], argv[1:]) if argv else ("", [])
+    if cmd == "prep":
+        return do_prep(args)
+    if cmd == "addnet":
+        return do_addnet(args)
+    if cmd == "run":
+        return do_run(args)
+    if cmd == "show":
+        return do_show()
+    usage()
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

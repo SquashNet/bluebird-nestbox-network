@@ -1,0 +1,1 @@
+from meshtastic.serial_interface import SerialInterface as TCPInterface

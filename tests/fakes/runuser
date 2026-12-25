@@ -1,0 +1,20 @@
+#!/usr/bin/env python3
+"""Stand-in for runuser, for tests only: "runuser -u USER -- CMD..." runs CMD as
+the current user (tests can't switch users) and logs which user was asked for."""
+import os
+import sys
+
+from nestbox_fakes import log_call
+
+ARGS = sys.argv[1:]
+log_call("runuser", ARGS)
+args = list(ARGS)
+while args:
+    if args[0] == "-u":
+        args = args[2:]
+    elif args[0] == "--":
+        args = args[1:]
+        break
+    else:
+        break
+os.execvp(args[0], args)

@@ -1,0 +1,7 @@
+[Unit]
+Description=stop the autorecord script
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/sudo /usr/bin/systemctl stop autorecord.service
+

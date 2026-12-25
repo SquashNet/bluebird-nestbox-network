@@ -1,0 +1,439 @@
+#!/usr/bin/env python3
+# /usr/local/bin/speedcheck
+"""Internet speed test for one Pi. It uses Cloudflare's public speed test servers
+(the same download and upload addresses speed.cloudflare.com uses) through curl,
+so there is nothing new to install.
+
+  sudo speedcheck setup                     one time: makes the UCONN-GUEST WiFi
+                                            profile if it's missing and prints this
+                                            Pi's MAC address for registration
+  sudo speedcheck run LABEL [N] [--via NET] runs in the background: leaves this
+                                            Pi's hotspot, joins NET (default
+                                            UCONN-GUEST), syncs the clock, checks
+                                            for a sign-in page, runs the test N
+                                            times (default 1), then goes back to
+                                            the hotspot. Your SSH session drops;
+                                            reconnect after about 2 minutes (plus
+                                            1 minute per extra test)
+  sudo speedcheck here LABEL                tests the network the Pi is on now and
+                                            prints the result (for example while
+                                            it's on your phone hotspot)
+  speedcheck show                           prints every result
+
+LABEL names the place (letters, numbers, - and _), for example lab or box92.
+Results: /var/log/speedcheck/results.csv  Run log: journalctl -u 'speedcheck-*'
+
+One test: 5 connection-time samples to the nearest Cloudflare server, then 15 s
+of download and about 10 s of upload over a single connection, like one camera
+sending one file. Data: up to about 50 MB down and 50 MB up per test (less on
+slower links); on a phone hotspot that comes out of your data plan. Power: the
+radio is busy about 30 s per test (CNXSoft measured about +187 mA on a Zero 2 W
+during a WiFi transfer).
+"""
+
+import os
+import re
+import shutil
+import statistics
+import subprocess
+import sys
+import time
+from datetime import datetime
+
+# ---- Settings ----
+DEFAULT_NET = "UCONN-GUEST"   # NetworkManager profile "run" uses unless --via is given
+UPLINK_SSID = "UCONN-GUEST"
+BASE = "https://speed.cloudflare.com"
+DOWN_BYTES = 50000000         # most a download may take (stops at TEST_SECS anyway); Cloudflare refused 100 MB with 403 on Nov 10 and accepted 50 MB
+UP_BYTES = 50000000           # most an upload may send
+TEST_SECS = 15                # length of the download
+UP_SECS = 10                  # about how long the upload runs
+LAT_SAMPLES = 5
+NTP_WAIT = 60                 # seconds to wait for the clock to sync
+IFACE = "wlan0"
+UPFILE = "/var/tmp/speedcheck-up.bin"
+OUT = "/var/log/speedcheck"
+SYS_NET = "/sys/class/net/"
+UPTIME = "/proc/uptime"
+HEADER = ("time,label,network,run,ntp_synced,internet,bssid,signal_dbm,tx_rate_mbps,freq_mhz,"
+          "server,latency_ms,down_mbit,down_mb,up_mbit,up_mb,status")
+SELF = os.path.realpath(__file__)
+LABEL_RE = re.compile(r"[A-Za-z0-9_-]{1,32}")
+
+
+def die(msg):
+    print(msg, file=sys.stderr)
+    sys.exit(1)
+
+
+def need_root():
+    if os.geteuid() != 0:
+        die("Run it with sudo.")
+
+
+def now():
+    return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+
+def sleep(seconds):
+    time.sleep(seconds)
+
+
+def uptime_s():
+    with open(UPTIME) as f:
+        return int(float(f.read().split()[0]))
+
+
+def read(path, default=""):
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return default
+
+
+def cmd_out(*cmd):
+    try:
+        return subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                              text=True).stdout
+    except OSError:
+        return ""
+
+
+def cmd_ok(*cmd, quiet=True):
+    """Runs a command and says whether it worked. With quiet=False its output is shown."""
+    out = subprocess.DEVNULL if quiet else None
+    try:
+        return subprocess.run(cmd, stdout=out, stderr=out).returncode == 0
+    except OSError:
+        return False
+
+
+def first_line(text):
+    lines = text.splitlines()
+    return lines[0] if lines else ""
+
+
+def have_profile(name):
+    return name in cmd_out("nmcli", "-t", "-f", "NAME", "connection", "show").splitlines()
+
+
+def usage():
+    print(__doc__.strip())
+
+
+def table(rows):
+    widths = [max(len(r[i]) for r in rows if i < len(r)) for i in range(max(map(len, rows)))]
+    for r in rows:
+        print("  ".join(f.ljust(widths[i]) for i, f in enumerate(r)).rstrip())
+
+
+def check_label(label):
+    if not label:
+        die("Give a label, for example: sudo speedcheck run lab")
+    if not LABEL_RE.fullmatch(label):
+        die("Label: up to 32 letters, numbers, - and _.")
+
+
+def results_file():
+    return os.path.join(OUT, "results.csv")
+
+
+def open_csv():
+    """Opens the results file, keeping an older one whose columns differ."""
+    os.makedirs(OUT, exist_ok=True)
+    path = results_file()
+    text = read(path)
+    if text and first_line(text) != HEADER:
+        os.replace(path, os.path.join(OUT, "results-old-%s.csv" % datetime.now().strftime("%Y%m%d-%H%M%S")))
+        text = ""
+    if not text:
+        with open(path, "w") as f:
+            f.write(HEADER + "\n")
+
+
+def add_row(fields):
+    with open(results_file(), "a") as f:
+        f.write(",".join(str(x) for x in fields) + "\n")
+
+
+def web_check():
+    """HTTP code of a page that answers 204 when there's open internet (no sign-in page)."""
+    return cmd_out("curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", "--max-time", "10",
+                   "http://connectivitycheck.gstatic.com/generate_204").strip()
+
+
+def wait_for_ntp(limit):
+    """Waits up to LIMIT seconds for the clock to sync over the network."""
+    end = uptime_s() + limit
+    while True:
+        if cmd_out("timedatectl", "show", "-p", "NTPSynchronized", "--value").strip() == "yes":
+            return True
+        if uptime_s() >= end:
+            return False
+        sleep(2)
+
+
+def curl_times(*args):
+    """Runs curl with a write-out of five numbers and returns them as a list ([] on failure)."""
+    w = "%{size} %{time_pretransfer} %{time_total} %{response_code} %{exitcode}\n"
+    kind = "size_upload" if "-T" in args else "size_download"
+    text = cmd_out("curl", "-s", "-o", "/dev/null", *args, "-w", w.replace("%{size}", "%{" + kind + "}"))
+    parts = first_line(text).split()
+    if len(parts) != 5:
+        return []
+    try:
+        return [int(parts[0]), float(parts[1]), float(parts[2]), parts[3], parts[4]]
+    except ValueError:
+        return []
+
+
+def up_once(size, limit):
+    """Uploads SIZE zeros (a sparse file, so nothing is written to the card), stopping
+    after LIMIT seconds. Returns [size_upload, pretransfer, total, response_code, exitcode]."""
+    with open(UPFILE, "wb") as f:
+        f.truncate(size)
+    return curl_times("--max-time", str(limit), "-X", "POST", "-H", "Expect:",
+                      "-H", "Content-Type: application/octet-stream", "-T", UPFILE, BASE + "/__up")
+
+
+def ok2xx(code):
+    return len(code) == 3 and code.startswith("2")
+
+
+def one_test():
+    """One test. Returns the CSV fields after the time, label, network, run, ntp and
+    internet columns, which the caller adds."""
+    status = "ok"
+    down_mbit = down_mb = up_mbit = up_mb = ""
+    bssid = dbm = rate = freq = ""
+    for line in cmd_out("iw", "dev", IFACE, "link").splitlines():
+        w = line.split()
+        if not w:
+            continue
+        if line.startswith("Connected to") and len(w) > 2 and not bssid:
+            bssid = w[2]
+        elif w[0] == "signal:" and len(w) > 1 and not dbm:
+            dbm = w[1]
+        elif w[:2] == ["tx", "bitrate:"] and len(w) > 2 and not rate:
+            rate = w[2]
+        elif w[0] == "freq:" and len(w) > 1 and not freq:
+            freq = w[1]
+    # Which Cloudflare data center answered: the 3 letters at the end of cf-ray
+    server = ""
+    for line in cmd_out("curl", "-s", "-o", "/dev/null", "-D", "-", "--max-time", "10",
+                        BASE + "/__down?bytes=0").splitlines():
+        w = line.split()
+        if len(w) > 1 and w[0].lower() == "cf-ray:":
+            server = w[1].strip().split("-")[-1]
+            break
+    # Latency: time to open a TCP connection (one network round trip), middle of 5
+    samples = []
+    for _i in range(LAT_SAMPLES):
+        w = first_line(cmd_out("curl", "-s", "-o", "/dev/null", "--max-time", "10", "-w",
+                               "%{time_namelookup} %{time_connect}\n", BASE + "/__down?bytes=0")).split()
+        try:
+            if len(w) == 2 and float(w[1]) > 0:
+                samples.append(round((float(w[1]) - float(w[0])) * 1000, 1))
+        except ValueError:
+            pass
+    lat = "%.1f" % statistics.median(samples) if samples else ""
+    # Download for up to TEST_SECS. curl stops with code 28 at the time limit, which is
+    # expected; the speed counts from the first byte to the last
+    d = curl_times("--max-time", str(TEST_SECS), "%s/__down?bytes=%d" % (BASE, DOWN_BYTES))
+    if d and d[0] > 0 and ok2xx(d[3]) and d[4] in ("0", "28"):
+        if d[2] > d[1]:
+            down_mbit = "%.1f" % (d[0] * 8 / 1e6 / (d[2] - d[1]))
+        down_mb = "%.1f" % (d[0] / 1e6)
+    else:
+        status = "down_failed_%s_http%s" % (d[4] if d else "x", d[3] if d else "0")
+    # Upload: a 1 MB probe to estimate the speed, then about UP_SECS worth (at most
+    # UP_BYTES), sent in full so every byte counted has reached the server
+    u = up_once(1000000, 20)
+    if u and u[0] > 0 and u[4] == "0" and ok2xx(u[3]):
+        want = u[0] / (u[2] - u[1]) * UP_SECS if u[2] > u[1] else UP_BYTES
+        u = up_once(int(min(max(want, 1000000), UP_BYTES)), 45)
+    if u and u[0] > 0 and ((u[4] == "0" and ok2xx(u[3])) or u[4] == "28"):
+        if u[2] > u[1]:
+            up_mbit = "%.1f" % (u[0] * 8 / 1e6 / (u[2] - u[1]))
+        up_mb = "%.1f" % (u[0] / 1e6)
+    else:
+        failed = "up_failed_%s_http%s" % (u[4] if u else "x", u[3] if u else "0")
+        status = failed if status == "ok" else status + "_up_failed"
+    return [bssid, dbm, rate, freq, server, lat, down_mbit, down_mb, up_mbit, up_mb, status]
+
+
+def say_last():
+    """Prints the last result in words."""
+    r = read(results_file()).splitlines()[-1].split(",")
+    r += [""] * (17 - len(r))
+    d = [x or "?" for x in r]
+    print("%s (%s): download %s Mbit/s, upload %s Mbit/s, latency %s ms, signal %s dBm, server %s, %s"
+          % (r[1], r[2], d[12], d[14], d[11], d[7], d[10], r[16]))
+
+
+def mac_warning(mac):
+    """A set "locally administered" bit (0x02 in the first byte) means a made-up MAC."""
+    try:
+        return int(mac.split(":")[0], 16) & 0x02 != 0
+    except ValueError:
+        return False
+
+
+def do_setup():
+    need_root()
+    if not shutil.which("curl"):
+        die("curl is missing. Install it with: sudo apt install -y curl")
+    if not shutil.which("iw"):
+        die("iw is missing. Install it with: sudo apt install -y iw")
+    if have_profile(DEFAULT_NET):
+        print("WiFi profile %s already exists." % DEFAULT_NET)
+    else:
+        if not cmd_ok("nmcli", "connection", "add", "type", "wifi", "ifname", IFACE, "con-name",
+                      DEFAULT_NET, "ssid", UPLINK_SSID, "autoconnect", "no",
+                      "802-11-wireless.cloned-mac-address", "permanent"):
+            die("Could not create the %s profile." % DEFAULT_NET)
+        print("Created WiFi profile %s (open network, doesn't start at boot, uses the Pi's real MAC)."
+              % DEFAULT_NET)
+    mac = read(SYS_NET + IFACE + "/address")
+    print("MAC address to register for UCONN-GUEST: %s" % mac)
+    if mac_warning(mac):
+        print("Warning: that MAC looks randomized. Run setup again while the Pi is on its own hotspot.")
+    return 0
+
+
+def do_run_start(label, runs, net):
+    need_root()
+    if not have_profile(net):
+        die("No saved WiFi profile named %s. Run: sudo speedcheck setup" % net)
+    unit = "speedcheck-%d" % time.time()
+    if not cmd_ok("systemd-run", "--quiet", "--unit=" + unit, "--collect",
+                  "--setenv=SPEEDCHECK_WORKER=1", SELF, "run", label, str(runs), "--via", net,
+                  quiet=False):
+        die("Could not start the test.")
+    print("Test '%s' started (%s): the Pi now leaves its hotspot and joins %s." % (label, unit, net))
+    print("Your SSH session drops. Reconnect to the Pi's hotspot in about %d minutes," % (runs + 1))
+    print("then run: speedcheck show")
+    return 0
+
+
+def do_run_worker(label, runs, net):
+    open_csv()
+    prev = first_line(cmd_out("nmcli", "-g", "GENERAL.CONNECTION", "device", "show", IFACE))
+    if prev == "--":
+        prev = ""
+    print("Current connection: %s" % (prev or "none"))
+    cmd_ok("nmcli", "radio", "wifi", "on")
+    sleep(3)
+    joined = False
+    for attempt in (1, 2, 3):
+        print("Joining %s (try %d)..." % (net, attempt))
+        if cmd_ok("nmcli", "--wait", "45", "connection", "up", net, quiet=False):
+            joined = True
+            break
+        sleep(10)
+    if joined:
+        # The Pi has no clock battery: get the real time so the results are dated right
+        cmd_ok("systemctl", "restart", "systemd-timesyncd.service")
+        ntp = "yes" if wait_for_ntp(NTP_WAIT) else "no"
+        web = web_check()
+        print("Clock synced: %s. Internet check: HTTP %s (204 means open internet)" % (ntp, web or "none"))
+        if web == "204":
+            for i in range(1, runs + 1):
+                print("Test %d of %d..." % (i, runs))
+                add_row([now(), label, net, i, ntp, web] + one_test())
+                say_last()
+        else:
+            add_row([now(), label, net, 0, ntp, web or "none"] + [""] * 10 + ["no_internet"])
+            print("No open internet on %s. For UCONN-GUEST, check that this Pi's MAC is registered." % net)
+    else:
+        add_row([now(), label, net, 0, "no"] + [""] * 11 + ["join_failed"])
+        print("Could not join %s. For UCONN-GUEST, check that this Pi's MAC is registered." % net)
+    cmd_ok("nmcli", "connection", "down", net)
+    if prev and prev != net:
+        print("Going back to %s..." % prev)
+        if not cmd_ok("nmcli", "--wait", "30", "connection", "up", prev, quiet=False):
+            print("Could not bring %s back up." % prev)
+    print("Done.")
+    return 0
+
+
+def do_run(args):
+    net, values = DEFAULT_NET, []
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a == "--via":
+            if i + 1 >= len(args):
+                die("--via needs a network name.")
+            net = args[i + 1]
+            i += 2
+            continue
+        if a.startswith("--via="):
+            net = a[6:]
+            i += 1
+            continue
+        values.append(a)
+        i += 1
+    if len(values) > 2:
+        die("Too many values. Usage: sudo speedcheck run LABEL [N] [--via NET]")
+    label = values[0] if values else ""
+    runs = values[1] if len(values) > 1 and values[1] else "1"
+    check_label(label)
+    if not (runs.isdigit() and 1 <= int(runs) <= 10):
+        die("N must be 1 to 10.")
+    if not net:
+        die("--via needs a network name.")
+    if os.environ.get("SPEEDCHECK_WORKER") == "1":
+        return do_run_worker(label, int(runs), net)
+    return do_run_start(label, int(runs), net)
+
+
+def do_here(args):
+    label = args[0] if args else ""
+    check_label(label)
+    if not shutil.which("curl"):
+        die("curl is missing. Install it with: sudo apt install -y curl")
+    if not (os.access(OUT, os.W_OK) or os.access(os.path.dirname(OUT), os.W_OK)):
+        die("Run it with sudo so it can write %s." % OUT)
+    open_csv()
+    net = first_line(cmd_out("nmcli", "-g", "GENERAL.CONNECTION", "device", "show", IFACE))
+    if not net or net == "--":
+        net = "none"
+    web = web_check()
+    if web != "204":
+        add_row([now(), label, net, 0, "", web or "none"] + [""] * 10 + ["no_internet"])
+        die("No open internet here (HTTP %s; 204 means open). A Pi on its own hotspot has no internet."
+            % (web or "none"))
+    print("Testing on %s: about 30 s..." % net, flush=True)
+    add_row([now(), label, net, 1, "", web] + one_test())
+    say_last()
+    return 0
+
+
+def do_show():
+    text = read(results_file())
+    if not text:
+        print("No results yet.")
+        return 0
+    table([[f or "-" for f in line.split(",")] for line in text.splitlines()])
+    return 0
+
+
+def main(argv):
+    sys.stdout.reconfigure(line_buffering=True)
+    cmd, args = (argv[0], argv[1:]) if argv else ("", [])
+    if cmd == "setup":
+        return do_setup()
+    if cmd == "run":
+        return do_run(args)
+    if cmd == "here":
+        return do_here(args)
+    if cmd == "show":
+        return do_show()
+    usage()
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

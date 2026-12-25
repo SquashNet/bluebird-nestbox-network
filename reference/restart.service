@@ -1,0 +1,7 @@
+[Unit]
+Description=reboot the system
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/sudo reboot
+

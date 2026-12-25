@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="270" viewBox="0 0 960 270" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#222"/>
+    </marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2f6db5"/>
+    </marker>
+  </defs>
+  <rect width="960" height="270" fill="#ffffff"/>
+
+  <g text-anchor="middle" fill="#222">
+    <!-- the camera without WiFi -->
+    <rect x="10" y="75" width="215" height="120" rx="10" fill="#f2f2f2" stroke="#555" stroke-width="2"/>
+    <text x="117" y="112" font-size="20" font-weight="bold">Camera</text>
+    <text x="117" y="143" font-size="16">in a nest box that</text>
+    <text x="117" y="165" font-size="16">UConn's WiFi cannot reach</text>
+
+    <!-- the relay -->
+    <rect x="335" y="75" width="215" height="120" rx="10" fill="#f2f2f2" stroke="#555" stroke-width="2"/>
+    <text x="442" y="112" font-size="20" font-weight="bold">Camera as a relay</text>
+    <text x="442" y="143" font-size="16">joins UConn's WiFi</text>
+    <text x="442" y="165" font-size="16">and shares it</text>
+
+    <!-- internet, cloud, laptop -->
+    <ellipse cx="715" cy="135" rx="60" ry="38" fill="#fff" stroke="#222" stroke-width="2"/>
+    <text x="715" y="141" font-size="18" font-weight="bold">Internet</text>
+    <rect x="805" y="15" width="145" height="78" rx="10" fill="#f2f2f2" stroke="#555" stroke-width="2"/>
+    <text x="877" y="48" font-size="18" font-weight="bold">Cloud</text>
+    <text x="877" y="73" font-size="16">keeps the video</text>
+    <rect x="805" y="177" width="145" height="78" rx="10" fill="#e8f0fa" stroke="#2f6db5" stroke-width="2"/>
+    <text x="877" y="210" font-size="18" font-weight="bold">Laptop</text>
+    <text x="877" y="235" font-size="16">anywhere</text>
+
+    <!-- video -->
+    <line x1="227" y1="122" x2="331" y2="122" stroke="#222" stroke-width="3" marker-end="url(#a)"/>
+    <line x1="552" y1="122" x2="654" y2="122" stroke="#222" stroke-width="3" marker-end="url(#a)"/>
+    <line x1="757" y1="106" x2="801" y2="72" stroke="#222" stroke-width="3" marker-end="url(#a)"/>
+    <text x="279" y="110" font-size="16">video</text>
+    <text x="603" y="110" font-size="16">video</text>
+
+    <!-- commands -->
+    <line x1="803" y1="200" x2="760" y2="166" stroke="#2f6db5" stroke-width="3" stroke-dasharray="8 5" marker-end="url(#b)"/>
+    <line x1="654" y1="148" x2="554" y2="148" stroke="#2f6db5" stroke-width="3" stroke-dasharray="8 5" marker-end="url(#b)"/>
+    <line x1="333" y1="148" x2="229" y2="148" stroke="#2f6db5" stroke-width="3" stroke-dasharray="8 5" marker-end="url(#b)"/>
+    <text x="279" y="171" font-size="16" fill="#2f6db5">commands</text>
+    <text x="603" y="171" font-size="16" fill="#2f6db5">commands</text>
+  </g>
+</svg>

@@ -1,0 +1,34 @@
+#!/usr/bin/env python3
+"""Stand-in for systemd-run, for tests only. It writes the call to $FAKE_LOG and
+marks the unit as running in the fake systemctl state. It does not start
+anything, unless the unit name matches the regular expression in
+FAKE_SYSTEMD_RUN_EXEC: then it runs the command right away, in the foreground,
+with the --setenv variables, and marks the unit stopped when it ends.
+"""
+import os
+import re
+import subprocess
+import sys
+
+from nestbox_fakes import log_call
+
+ARGS = sys.argv[1:]
+log_call("systemd-run", ARGS)
+D = os.path.join(os.environ["FAKE_STATE"], "systemd")
+os.makedirs(D, exist_ok=True)
+unit, env, args = "", dict(os.environ), list(ARGS)
+while args and args[0].startswith("-"):
+    a = args.pop(0)
+    if a.startswith("--unit="):
+        unit = a[7:]
+    elif a.startswith("--setenv="):
+        k, _, v = a[9:].partition("=")
+        env[k] = v
+unit = unit or "run-fake"
+active = os.path.join(D, "active-" + unit)
+open(active, "w").close()
+pattern = os.environ.get("FAKE_SYSTEMD_RUN_EXEC", "")
+if pattern and re.search(pattern, unit):
+    with open(os.path.join(D, "output-" + unit), "a") as out:
+        subprocess.run(args, env=env, stdout=out, stderr=subprocess.STDOUT)
+    os.remove(active)

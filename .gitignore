@@ -1,0 +1,44 @@
+# Keep secrets, recordings, and raw results out of the repo.
+# See "Never commit" in docs/conventions.md.
+
+# rclone configs (they hold the OneDrive login token)
+rclone.conf
+*.rclone.conf
+**/rclone/
+
+# Keys and credentials
+id_rsa*
+id_ecdsa*
+id_ed25519*
+*.pem
+*.key
+*.p12
+*.pfx
+*.psk
+.env
+*.env
+known_hosts
+.netrc
+
+# Result bundles and raw logs from the Pis (they can hold MAC addresses and BSSIDs)
+*.tgz
+*.tar.gz
+*.zip
+docs/results/raw/
+
+# Video, audio, and camera images
+*.h264
+*.mp4
+*.mkv
+*.avi
+*.mjpeg
+*.mov
+*.wav
+
+# Operating system and editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~
+__pycache__/

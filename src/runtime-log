@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+# /usr/local/bin/runtime-log
+"""Power bank runtime test. While runtime-log.service is enabled, this writes one
+line a minute. When the power bank dies, the last line shows how long the Pi
+lasted on it.
+
+  runtime-log show      one summary line per boot (run it after powering back up)
+
+Results: /var/log/runtime-log/boot-XXXXXXXX.csv (one file per boot)
+uptime_min counts minutes since that boot, so it's right even if the clock isn't.
+throttled comes from 'vcgencmd get_throttled'. 0x0 means no problem. Bit 0 (0x1)
+is undervoltage right now; bit 16 (0x10000) means undervoltage happened earlier
+in this boot (raspberrypi.com).
+
+Power: one short command a minute. Data: about 40 bytes a minute on the SD card.
+"""
+
+import glob
+import os
+import re
+import subprocess
+import sys
+import time
+from datetime import datetime
+
+OUT = "/var/log/runtime-log"
+UPTIME = "/proc/uptime"
+BOOT_ID = "/proc/sys/kernel/random/boot_id"
+
+
+def sleep(seconds):
+    time.sleep(seconds)
+
+
+def show():
+    runs = []
+    for path in glob.glob(os.path.join(OUT, "boot-*.csv")):
+        with open(path) as f:
+            lines = [line.rstrip("\n") for line in f if line.strip()]
+        first = lines[1].split(",")[0] if len(lines) > 1 else ""
+        runs.append((first, (lines[-1].split(",") + ["", "", ""])[:3]))
+    if not runs:
+        print("No runs yet.")
+        return 0
+    print("%-19s  %-19s  %8s  %s" % ("first line", "last line", "minutes", "undervoltage seen"))
+    for first, last in sorted(runs):      # by time: the file names are random boot IDs
+        uv = "unknown"
+        if re.fullmatch(r"0x[0-9a-fA-F]+", last[2]):
+            uv = "yes" if int(last[2], 16) & 0x10001 else "no"
+        print("%-19s  %-19s  %8s  %s" % (first, last[0], last[1], uv))
+    return 0
+
+
+def throttled():
+    try:
+        text = subprocess.run(["vcgencmd", "get_throttled"], stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL, text=True).stdout.strip()
+    except OSError:
+        text = ""
+    return text.replace("throttled=", "", 1) or "na"
+
+
+def log_forever():
+    os.makedirs(OUT, exist_ok=True)
+    with open(BOOT_ID) as f:
+        path = os.path.join(OUT, "boot-%s.csv" % f.read().strip()[:8])
+    if not (os.path.exists(path) and os.path.getsize(path) > 0):
+        with open(path, "w") as f:
+            f.write("wall_time,uptime_min,throttled\n")
+    while True:
+        with open(UPTIME) as f:
+            up = int(float(f.read().split()[0]) / 60)
+        with open(path, "a") as f:
+            f.write("%s,%d,%s\n" % (datetime.now().strftime("%Y-%m-%d %H:%M:%S"), up, throttled()))
+            # Push the line to the card now, so it survives the power cut
+            f.flush()
+            os.fsync(f.fileno())
+        sleep(60)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["show"]:
+        sys.exit(show())
+    log_forever()

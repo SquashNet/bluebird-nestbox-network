@@ -1,0 +1,285 @@
+#!/usr/bin/env python3
+"""Stand-in for nmcli (the NetworkManager command line tool), for tests only.
+It keeps a tiny fake NetworkManager under $FAKE_STATE/nm and writes every call
+to $FAKE_LOG. It knows only the commands the nest box scripts use.
+
+  profiles/NAME    one profile, "key=value" lines (ifname, mode, ssid, channel...)
+  active/DEVICE    name of the profile active on that device
+
+Property names and values are checked against nm-settings-nmcli(5) (the
+NetworkManager 1.54 manual) for the properties the scripts set, so a typo in
+a script makes the call fail here the way it would on a Pi.
+
+Switches (environment variables):
+  FAKE_NM_UP_FAIL="A B"  profiles whose "connection up" fails
+  FAKE_NM_ADD_FAIL=1     "connection add" fails
+  FAKE_NM_AP_ONCE=1      an access point starts only on a virtual interface that never had one
+  FAKE_NM_ONE_CHANNEL=N  the other networks are on channel N, and joining one fails while
+                         this Pi's own access point is up on another channel (one radio)
+  FAKE_NM_WIFI="A,B"     network names "device wifi list" shows
+  FAKE_NM_DASHES=1       print "--" instead of an empty value when nothing is active
+  FAKE_IP4=addr/len      address shown for a connected client (default 192.168.50.23/24)
+"""
+import os
+import re
+import sys
+
+from nestbox_fakes import log_call
+
+ARGS = sys.argv[1:]
+log_call("nmcli", ARGS)
+S = os.path.join(os.environ["FAKE_STATE"], "nm")
+IWS = os.path.join(os.environ["FAKE_STATE"], "iw")
+for d in ("profiles", "active"):
+    os.makedirs(os.path.join(S, d), exist_ok=True)
+os.makedirs(IWS, exist_ok=True)
+
+
+def err(rc, msg):
+    print("Error: " + msg, file=sys.stderr)
+    sys.exit(rc)
+
+
+def dev_exists(dev):
+    return dev == "wlan0" or os.path.exists(os.path.join(IWS, "if-" + dev))
+
+
+def profile_path(name):
+    return os.path.join(S, "profiles", name)
+
+
+def prop(name, key):
+    value = ""
+    try:
+        with open(profile_path(name)) as f:
+            for line in f:
+                if line.startswith(key + "="):
+                    value = line.rstrip("\n").split("=", 1)[1]
+    except OSError:
+        pass
+    return value
+
+
+def active_on(dev):
+    try:
+        with open(os.path.join(S, "active", dev)) as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def device_of(name):
+    """Device a profile is active on, or ''."""
+    folder = os.path.join(S, "active")
+    for dev in sorted(os.listdir(folder)):
+        if active_on(dev) == name:
+            return dev
+    return ""
+
+
+def check_prop(k, v):
+    """Checks one property and its value, and returns "key=value" for the profile file."""
+    def one_of(options, what):
+        if v not in options:
+            err(2, "invalid %s '%s'" % (what, v))
+    if k in ("type", "connection.type"):
+        one_of(("wifi", "802-11-wireless"), "type")
+        return "type=wifi"
+    if k in ("ifname", "connection.interface-name"):
+        return "ifname=" + v
+    if k in ("con-name", "connection.id"):
+        return "name=" + v
+    if k in ("autoconnect", "connection.autoconnect"):
+        one_of(("yes", "no", "true", "false"), "autoconnect")
+        return "autoconnect=" + v
+    if k == "connection.autoconnect-priority":
+        return "priority=" + v
+    if k in ("ssid", "802-11-wireless.ssid"):
+        return "ssid=" + v
+    if k in ("mode", "802-11-wireless.mode"):
+        one_of(("infrastructure", "adhoc", "ap", "mesh"), "mode")
+        return "mode=" + v
+    if k in ("band", "802-11-wireless.band"):
+        one_of(("a", "bg"), "band")
+        return "band=" + v
+    if k in ("channel", "802-11-wireless.channel"):
+        if not v.isdigit():
+            err(2, "invalid channel '%s'" % v)
+        return "channel=%d" % int(v)
+    if k == "802-11-wireless.bssid":
+        return "bssid=" + v
+    if k in ("cloned-mac", "802-11-wireless.cloned-mac-address"):
+        if v not in ("preserve", "permanent", "random", "stable", "stable-ssid") and \
+                not re.fullmatch(r"..:..:..:..:..:..", v):
+            err(2, "invalid cloned-mac-address '%s'" % v)
+        return "clonedmac=" + v
+    if k in ("wifi-sec.key-mgmt", "802-11-wireless-security.key-mgmt"):
+        one_of(("none", "ieee8021x", "wpa-psk", "wpa-eap", "sae", "owe", "wpa-eap-suite-b-192"), "key-mgmt")
+        return "keymgmt=" + v
+    if k in ("wifi-sec.psk", "802-11-wireless-security.psk"):
+        if not (8 <= len(v) <= 63 or re.fullmatch(r"[0-9A-Fa-f]{64}", v)):
+            err(2, "invalid psk: a WPA password is 8 to 63 characters")
+        return "psk=" + v
+    if k in ("wifi-sec.proto", "802-11-wireless-security.proto"):
+        one_of(("wpa", "rsn"), "proto")
+        return "proto=" + v
+    if k in ("wifi-sec.pairwise", "802-11-wireless-security.pairwise",
+             "wifi-sec.group", "802-11-wireless-security.group"):
+        one_of(("wep40", "wep104", "tkip", "ccmp"), "cipher")
+        return "%s=%s" % (k.rsplit(".", 1)[1], v)
+    if k in ("wifi-sec.pmf", "802-11-wireless-security.pmf"):
+        one_of(("default", "disable", "optional", "required", "0", "1", "2", "3"), "pmf")
+        return "pmf=" + v
+    if k == "ipv4.method":
+        one_of(("auto", "link-local", "manual", "shared", "disabled"), "ipv4.method")
+        return "ipv4method=" + v
+    if k == "ipv4.addresses":
+        return "ipv4addr=" + v
+    if k == "ipv4.shared-dhcp-range":
+        return "dhcprange=" + v
+    if k == "ipv6.method":
+        one_of(("auto", "dhcp", "manual", "ignore", "disabled", "link-local", "shared"), "ipv6.method")
+        return "ipv6method=" + v
+    err(2, "invalid property '%s'" % k)
+
+
+def read_props(pairs):
+    lines = []
+    while pairs:
+        if len(pairs) < 2:
+            err(2, "value for '%s' is missing." % pairs[0])
+        lines.append(check_prop(pairs[0], pairs[1]))
+        pairs = pairs[2:]
+    return lines
+
+
+# ---- options ----
+fields = getv = ""
+args = list(ARGS)
+while args and args[0].startswith("-"):
+    a = args.pop(0)
+    if a in ("-f", "--fields"):
+        fields = args.pop(0)
+    elif a in ("-g", "--get-values"):
+        getv = args.pop(0)
+    elif a in ("-w", "--wait", "-e", "--escape"):
+        args.pop(0)
+obj = args.pop(0) if args else ""
+cmd = args.pop(0) if args else ""
+
+if obj in ("c", "con", "connection"):
+    if cmd == "show" and getv in ("802-11-wireless.ssid", "802-11-wireless.mode"):
+        print(prop(args[0], getv.split(".")[1]))
+    elif cmd in ("", "show"):
+        for name in sorted(os.listdir(os.path.join(S, "profiles"))):
+            print(name + ":802-11-wireless" if fields == "NAME,TYPE" else name)
+    elif cmd == "add":
+        if os.environ.get("FAKE_NM_ADD_FAIL") == "1":
+            err(2, "Failed to add new connection: fake failure")
+        lines = read_props(args)
+        name = next((l[5:] for l in lines if l.startswith("name=")), "") or "wifi"
+        if any(l.startswith("channel=") for l in lines) and not any(l.startswith("band=") for l in lines):
+            err(2, "802-11-wireless.channel: requires 802-11-wireless.band")
+        with open(profile_path(name), "w") as f:
+            f.writelines(l + "\n" for l in lines)
+        print("Connection '%s' (00000000-0000-4000-8000-000000000001) successfully added." % name)
+    elif cmd == "modify":
+        name = args.pop(0) if args else ""
+        if not os.path.isfile(profile_path(name)):
+            err(10, "unknown connection '%s'." % name)
+        lines = read_props(args)
+        with open(profile_path(name), "a") as f:
+            f.writelines(l + "\n" for l in lines)
+    elif cmd == "delete":
+        name = args[0] if args else ""
+        if not os.path.isfile(profile_path(name)):
+            err(10, "unknown connection '%s'." % name)
+        os.remove(profile_path(name))
+        d = device_of(name)
+        if d:
+            os.remove(os.path.join(S, "active", d))
+        print("Connection '%s' (00000000-0000-4000-8000-000000000001) successfully deleted." % name)
+    elif cmd == "up":
+        name = args[0] if args else ""
+        if not os.path.isfile(profile_path(name)):
+            err(10, "unknown connection '%s'." % name)
+        if name in os.environ.get("FAKE_NM_UP_FAIL", "").split():
+            err(4, "Connection activation failed: (fake) the network did not answer.")
+        only = os.environ.get("FAKE_NM_ONE_CHANNEL", "")
+        others = [active_on(d) for d in os.listdir(os.path.join(S, "active"))]
+        if only and prop(name, "mode") != "ap" and any(
+                prop(o, "mode") == "ap" and prop(o, "channel") != only for o in others):
+            err(4, "Connection activation failed: (fake) the radio is busy on another channel.")
+        dev = prop(name, "ifname") or "wlan0"
+        if not dev_exists(dev):
+            err(10, "No suitable device found for this connection (device %s not available)." % dev)
+        if prop(name, "mode") == "ap" and dev != "wlan0":
+            with open(os.path.join(IWS, "if-" + dev), "r+") as f:
+                if "used" in f.read() and os.environ.get("FAKE_NM_AP_ONCE") == "1":
+                    err(4, "Connection activation failed: (fake) the interface hangs in a scan.")
+                f.write("used\n")
+        d = device_of(name)
+        if d:
+            os.remove(os.path.join(S, "active", d))
+        with open(os.path.join(S, "active", dev), "w") as f:
+            f.write(name + "\n")
+        try:
+            os.remove(os.path.join(IWS, "link-down-" + dev))
+        except OSError:
+            pass
+        print("Connection successfully activated (D-Bus active path: "
+              "/org/freedesktop/NetworkManager/ActiveConnection/7)")
+    elif cmd == "down":
+        name = args[0] if args else ""
+        d = device_of(name)
+        if not d:
+            err(10, "'%s' is not an active connection." % name)
+        os.remove(os.path.join(S, "active", d))
+        print("Connection '%s' successfully deactivated." % name)
+    else:
+        err(2, "fake nmcli: unknown connection command '%s'" % cmd)
+elif obj in ("d", "dev", "device"):
+    if cmd in ("", "status"):
+        print("wlan0")
+        for f in sorted(os.listdir(IWS)):
+            if f.startswith("if-"):
+                print(f[3:])
+        print("lo")
+    elif cmd == "show":
+        dev = args[0] if args else "wlan0"
+        if not dev_exists(dev):
+            err(10, "Device '%s' not found." % dev)
+        a = active_on(dev)
+        if getv == "GENERAL.CONNECTION":
+            print(a or ("--" if os.environ.get("FAKE_NM_DASHES") == "1" else ""))
+        elif getv == "IP4.ADDRESS":
+            if a and prop(a, "mode") != "ap":
+                print(os.environ.get("FAKE_IP4", "192.168.50.23/24"))
+            elif a:
+                print(prop(a, "ipv4addr") or "10.42.0.1/24")
+            else:
+                print("")
+        elif getv == "GENERAL.STATE":
+            print("100 (connected)" if a else "30 (disconnected)")
+        else:
+            print("")
+    elif cmd == "set":
+        dev = args[0] if args else ""
+        if not dev_exists(dev):
+            err(10, "Device '%s' not found." % dev)
+    elif cmd == "wifi":
+        sub = args[0] if args else ""
+        if sub not in ("rescan", "list"):
+            err(2, "fake nmcli: unknown wifi command '%s'" % sub)
+        if sub == "list":
+            print(os.environ.get("FAKE_NM_WIFI", "").replace(",", "\n"))
+    else:
+        err(2, "fake nmcli: unknown device command '%s'" % cmd)
+elif obj in ("r", "radio"):
+    if cmd not in ("wifi", "all"):
+        err(2, "fake nmcli: unknown radio command '%s'" % cmd)
+elif obj in ("g", "general"):
+    pass
+else:
+    err(2, "fake nmcli: unknown object '%s'" % obj)
+sys.exit(0)

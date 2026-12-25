@@ -1,0 +1,14 @@
+# /etc/systemd/system/runtime-log.service
+# Logs uptime every minute for power bank runtime tests.
+# Turn on for a test:  sudo systemctl enable --now runtime-log.service
+# Turn off afterwards: sudo systemctl disable --now runtime-log.service
+
+[Unit]
+Description=Power bank runtime test: log uptime every minute
+
+[Service]
+ExecStart=/usr/local/bin/runtime-log
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

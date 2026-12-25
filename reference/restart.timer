@@ -1,0 +1,8 @@
+[Unit]
+Description=restart the system at sunrise
+
+[Timer]
+OnCalendar=Mon..Sun *-*-* 5:00:00
+
+[Install]
+WantedBy=multi-user.target

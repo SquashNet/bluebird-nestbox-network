@@ -1,0 +1,33 @@
+Station 02:00:00:00:00:02 (on uap0)
+	inactive time:	1210 ms
+	rx bytes:	182344
+	rx packets:	1203
+	tx bytes:	44021
+	tx packets:	331
+	tx retries:	12
+	tx failed:	0
+	beacon loss:	0
+	rx drop misc:	0
+	signal:  	-48 [-48] dBm
+	signal avg:	-47 dBm
+	tx bitrate:	65.0 MBit/s MCS 7
+	rx bitrate:	72.2 MBit/s MCS 7 short GI
+	authorized:	yes
+	authenticated:	yes
+	associated:	yes
+	connected time:	312 seconds
+Station 02:00:00:00:00:03 (on uap0)
+	inactive time:	50 ms
+	rx bytes:	9921
+	rx packets:	98
+	tx bytes:	4410
+	tx packets:	41
+	tx retries:	3
+	tx failed:	1
+	signal:  	-71 [-71] dBm
+	tx bitrate:	26.0 MBit/s MCS 3
+	rx bitrate:	39.0 MBit/s MCS 4
+	authorized:	yes
+	authenticated:	yes
+	associated:	yes
+	connected time:	95 seconds

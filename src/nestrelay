@@ -1,0 +1,1121 @@
+#!/usr/bin/env python3
+# /usr/local/bin/nestrelay
+"""EXPERIMENTAL relay test. This Pi runs a WPA2 network called "nestrelay" that
+nearby camera Pis join. With an uplink, the same radio also joins that WiFi
+network as a client and shares it (NetworkManager "shared" mode hands out
+addresses and forwards traffic). One radio means one channel; Raspberry Pi and
+RaspAP don't support this, and users report the client side dropping after
+hours. With "none" as the uplink, nestrelay is a local network only, which is
+enough to measure signal between this Pi and the camera Pis.
+
+  nestrelay check                        can this radio be a client and an AP at once?
+  sudo nestrelay start UPLINK PASSWORD   joins the saved WiFi profile UPLINK (for
+                                         example Pixel), then starts nestrelay on
+                                         the uplink's channel with PASSWORD
+  sudo nestrelay start none PASSWORD [CHANNEL]
+                                         starts nestrelay alone on CHANNEL (1 to 11,
+                                         default 6), with no internet
+  nestrelay status                       uplink, relay network, camera Pis
+  sudo nestrelay spot CAMERA|all LABEL [SECONDS] [--in N]
+                                         asks camera Pis running "relayprobe join"
+                                         to measure their link where they sit now:
+                                         SECONDS of signal and ping (default 30),
+                                         then a 5 s speed test to this Pi. With
+                                         --in N it starts N seconds later, so you
+                                         can carry the Pi somewhere first.
+  nestrelay results                      every spot result so far
+  nestrelay show [MINUTES]               what this Pi heard from each device on
+                                         nestrelay over the last MINUTES (default 10)
+  sudo nestrelay stop                    sends the camera Pis back to their own
+                                         hotspots, stops the relay, and returns to
+                                         this Pi's own hotspot (a reboot does too)
+
+start and stop run in the background, so an SSH session over this Pi's hotspot
+drops. While the relay runs, join "nestrelay" and ssh to 192.168.77.1.
+Logs: /var/log/nestrelay/ (relay.log, links.csv every 5 s, spots.csv, speed.csv)
+Relaying UCONN-GUEST needs the relay Pi's MAC address registered with UConn.
+
+Power: the radio serves two networks and carries each upload twice (in from the
+camera Pi, out to the uplink). Data: spot speed tests stay on nestrelay and use
+no internet data; the logs grow about 0.2 MB an hour.
+"""
+
+import csv
+import os
+import re
+import shutil
+import socket
+import socketserver
+import statistics
+import subprocess
+import sys
+import threading
+import time
+from datetime import datetime, timedelta
+
+# ---- Settings ----
+RELAY_SSID = "nestrelay"      # network the camera Pis join
+RELAY_CON = "nestrelay-ap"    # NetworkManager profile for it
+VIF = "uap0"                  # virtual interface on the same radio (with an uplink)
+RELAY_ADDR = "192.168.77.1/24"
+RELAY_IP = RELAY_ADDR.split("/")[0]
+PORT = 5201                   # spot and speed test server, reachable on nestrelay only
+IFACE = "wlan0"
+DEFAULT_CHANNEL = 6           # for "start none"; US 2.4 GHz channels are 1 to 11
+LOG_EVERY = 5                 # seconds between link log rows
+RETRY_EVERY = 60              # seconds between tries to get a lost uplink back
+OUT = "/var/log/nestrelay"
+STATE = "/var/lib/nestrelay"
+RUN = "/run/nestrelay"        # cleared at every boot
+LEASES_DIR = "/var/lib/NetworkManager"
+SYS_NET = "/sys/class/net/"
+UPTIME = "/proc/uptime"
+LINKS_HEAD = ("time,kind,name,mac,ip,signal_dbm,tx_rate_mbps,rx_rate_mbps,inactive_ms,"
+              "tx_retries,tx_failed,channel,note")
+SPOTS_HEAD = ("time,camera,spot,job,delay_s,seconds,samples,linked_pct,"
+              "cam_hears_relay_dbm,cam_min_dbm,cam_max_dbm,"
+              "relay_hears_cam_dbm,relay_min_dbm,relay_max_dbm,"
+              "link_rate_mbps,ping_loss_pct,ping_ms,speed_mbit,speed_mb,camera_time,note")
+SPEED_HEAD = "time,camera,ip,bytes,seconds,Mbit_per_s"
+JOB_TTL = 600                 # a job nobody picked up in 10 minutes is dropped
+SELF = os.path.realpath(__file__)
+
+HOST_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,62}")
+WORD_RE = re.compile(r"[A-Za-z0-9_-]{1,32}")
+JOBID_RE = re.compile(r"[0-9]{1,20}")
+NUM_RE = re.compile(r"-?[0-9]*\.?[0-9]*")
+CTIME_RE = re.compile(r"[0-9T:-]{0,19}")
+NOTE_RE = re.compile(r"[a-z_]{0,32}")
+
+
+# ---- Small helpers ----
+
+def die(msg):
+    print(msg, file=sys.stderr)
+    sys.exit(1)
+
+
+def need_root():
+    if os.geteuid() != 0:
+        die("Run it with sudo.")
+
+
+def now():
+    return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+
+def sleep(seconds):
+    time.sleep(seconds)
+
+
+def uptime_s():
+    with open(UPTIME) as f:
+        return int(float(f.read().split()[0]))
+
+
+def read(path, default=""):
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return default
+
+
+def write(path, text):
+    with open(path, "w") as f:
+        f.write(text + "\n")
+
+
+def log(msg):
+    os.makedirs(OUT, exist_ok=True)
+    line = "%s %s" % (now(), msg)
+    print(line, flush=True)
+    with open(os.path.join(OUT, "relay.log"), "a") as f:
+        f.write(line + "\n")
+
+
+def cmd_out(*cmd):
+    """Runs a command and returns its output ("" if it fails to start)."""
+    try:
+        return subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                              text=True).stdout
+    except OSError:
+        return ""
+
+
+def cmd_ok(*cmd, show_errors=False):
+    """Runs a command quietly and says whether it worked."""
+    try:
+        return subprocess.run(cmd, stdout=subprocess.DEVNULL,
+                              stderr=None if show_errors else subprocess.DEVNULL).returncode == 0
+    except OSError:
+        return False
+
+
+def first_line(text):
+    lines = text.splitlines()
+    return lines[0] if lines else ""
+
+
+def fmt(x):
+    """1 decimal place, without a trailing .0."""
+    s = "%.1f" % x
+    return s[:-2] if s.endswith(".0") else s
+
+
+def stats(values):
+    """count, median, lowest, highest of a list of number strings ('' when none)."""
+    nums = sorted(float(v) for v in values if v != "")
+    if not nums:
+        return 0, "", "", ""
+    return len(nums), fmt(statistics.median(nums)), fmt(nums[0]), fmt(nums[-1])
+
+
+def have_profile(name):
+    return name in cmd_out("nmcli", "-t", "-f", "NAME", "connection", "show").splitlines()
+
+
+def active_profile():
+    p = first_line(cmd_out("nmcli", "-g", "GENERAL.CONNECTION", "device", "show", IFACE))
+    return "" if p == "--" else p
+
+
+def uplink_ok():
+    return cmd_out("iw", "dev", IFACE, "link").startswith("Connected to")
+
+
+def ap_if():
+    return read(os.path.join(RUN, "apif"))
+
+
+def relay_up():
+    a = ap_if()
+    return bool(a) and "type AP" in cmd_out("iw", "dev", a, "info")
+
+
+def usage():
+    print(__doc__.strip())
+
+
+def table(rows):
+    """Prints rows of fields in aligned columns, like 'column -t'."""
+    widths = [max(len(r[i]) for r in rows if i < len(r)) for i in range(max(map(len, rows)))]
+    for r in rows:
+        print("  ".join(f.ljust(widths[i]) for i, f in enumerate(r)).rstrip())
+
+
+# ---- Radio facts ----
+
+def link_fields(text):
+    """The parts of 'iw dev X link' output the scripts use."""
+    f = {"bssid": "", "ssid": "", "freq": "", "signal": "", "tx": "", "rx": ""}
+    for line in text.splitlines():
+        w = line.split()
+        if not w:
+            continue
+        if line.startswith("Connected to") and len(w) > 2:
+            f["bssid"] = w[2]
+        elif w[0] == "SSID:":
+            f["ssid"] = line.split("SSID:", 1)[1].strip()
+        elif w[0] == "freq:" and len(w) > 1:
+            f["freq"] = w[1]
+        elif w[0] == "signal:" and len(w) > 1:
+            f["signal"] = w[1]
+        elif w[0] == "tx" and len(w) > 2 and w[1] == "bitrate:":
+            f["tx"] = w[2]
+        elif w[0] == "rx" and len(w) > 2 and w[1] == "bitrate:":
+            f["rx"] = w[2]
+    return f
+
+
+def freq_channel(mhz):
+    """2.4 GHz channel number of a frequency in MHz, or 0."""
+    if 2412 <= mhz <= 2472:
+        return (mhz - 2407) // 5
+    if mhz == 2484:
+        return 14
+    return 0
+
+
+def uplink_channel():
+    """Channel number of the uplink, from its frequency in MHz (0 if not 2.4 GHz)."""
+    freq = link_fields(cmd_out("iw", "dev", IFACE, "link"))["freq"]
+    try:
+        return freq_channel(int(float(freq)))
+    except ValueError:
+        return 0
+
+
+def relay_mac():
+    """A separate MAC for the relay interface: wlan0's with the "locally administered"
+    bit set and the last byte changed, so the two never match."""
+    parts = read(SYS_NET + IFACE + "/address").split(":")
+    parts[0] = "%02x" % (int(parts[0], 16) | 0x02)
+    parts[-1] = "%02x" % (int(parts[-1], 16) ^ 0x01)
+    return ":".join(parts)
+
+
+def client_rows(dev):
+    """One row per device on the relay network:
+    [mac, name, ip, signal, tx_rate, rx_rate, inactive_ms, tx_retries, tx_failed]
+    (name and ip come from NetworkManager's DHCP leases; only root can read those, so
+    without sudo they come from the link log)."""
+    names, ips = {}, {}
+    if os.geteuid() != 0:
+        for line in read(os.path.join(OUT, "links.csv")).splitlines():
+            w = line.split(",")
+            if len(w) > 4 and w[1] == "client" and w[4]:
+                names[w[3]], ips[w[3]] = w[2], w[4]
+    for line in read(os.path.join(LEASES_DIR, "dnsmasq-%s.leases" % dev)).splitlines():
+        w = line.split()
+        if len(w) >= 4:
+            ips[w[1]] = w[2]
+            names[w[1]] = "" if w[3] == "*" else w[3]
+    rows, cur = [], None
+    for line in cmd_out("iw", "dev", dev, "station", "dump").splitlines():
+        w = line.split()
+        if not w:
+            continue
+        if w[0] == "Station" and len(w) > 1:
+            cur = {"mac": w[1]}
+            rows.append(cur)
+        elif cur is None:
+            continue
+        elif w[0] == "signal:" and len(w) > 1:
+            cur["sig"] = w[1]
+        elif w[:2] == ["tx", "bitrate:"] and len(w) > 2:
+            cur["tx"] = w[2]
+        elif w[:2] == ["rx", "bitrate:"] and len(w) > 2:
+            cur["rx"] = w[2]
+        elif w[:2] == ["inactive", "time:"] and len(w) > 2:
+            cur["ina"] = w[2]
+        elif w[:2] == ["tx", "retries:"] and len(w) > 2:
+            cur["ret"] = w[2]
+        elif w[:2] == ["tx", "failed:"] and len(w) > 2:
+            cur["fail"] = w[2]
+    return [[r["mac"], names.get(r["mac"], ""), ips.get(r["mac"], "")] +
+            [r.get(k, "") for k in ("sig", "tx", "rx", "ina", "ret", "fail")] for r in rows]
+
+
+def seen_hosts(within):
+    """Camera Pis whose relayprobe checked in within the last WITHIN seconds."""
+    folder = os.path.join(RUN, "seen")
+    hosts = []
+    try:
+        names = sorted(os.listdir(folder))
+    except OSError:
+        return hosts
+    n = time.time()
+    for name in names:
+        if name.endswith(".tmp"):
+            continue
+        t = read(os.path.join(folder, name))
+        if t.isdigit() and n - int(t) <= within:
+            hosts.append(name)
+    return hosts
+
+
+def write_job(host, kind, label, secs, delay, slot):
+    """Queues a job for one camera Pi, which picks it up within about 5 s. Returns its id."""
+    job_id = "%d%02d" % (time.time() * 1000, slot)
+    folder = os.path.join(RUN, "jobs", host)
+    os.makedirs(folder, exist_ok=True)
+    tmp = os.path.join(folder, job_id + ".tmp")
+    write(tmp, "%s %s %s %s %s %s %d" % (job_id, kind, label, secs, delay, slot, time.time()))
+    os.replace(tmp, os.path.join(folder, job_id + ".job"))
+    return job_id
+
+
+# ---- The spot and speed test server ----
+# It listens on nestrelay only, while the relay runs.
+#   POLL host                  -> a waiting job for that camera Pi, or NONE
+#   RESULT host job label csv  -> saves a spot result with this Pi's view added
+#   SPEED host + data          -> counts the bytes, replies "bytes seconds"
+
+LOCK = threading.Lock()
+
+
+def stamp(t=None):
+    return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(t))
+
+
+def append(path, head, row):
+    with LOCK:
+        new = not os.path.exists(path) or os.path.getsize(path) == 0
+        with open(path, "a") as f:
+            if new:
+                f.write(head + "\n")
+            f.write(row + "\n")
+
+
+def read_line(sock):
+    buf = b""
+    while b"\n" not in buf and len(buf) < 2048:
+        chunk = sock.recv(2048)
+        if not chunk:
+            break
+        buf += chunk
+    line, _, rest = buf.partition(b"\n")
+    return line.decode("ascii", "replace").strip(), rest
+
+
+def reply(sock, text):
+    try:
+        sock.sendall((text + "\n").encode())
+    except OSError:
+        pass
+
+
+def poll(host):
+    seen_dir = os.path.join(RUN, "seen")
+    os.makedirs(seen_dir, exist_ok=True)
+    seen = os.path.join(seen_dir, host)
+    write(seen + ".tmp", "%d" % time.time())
+    os.replace(seen + ".tmp", seen)
+    folder = os.path.join(RUN, "jobs", host)
+    try:
+        names = sorted(n for n in os.listdir(folder) if n.endswith(".job"))
+    except OSError:
+        return "NONE"
+    t = time.time()
+    for name in names:
+        path = os.path.join(folder, name)
+        base = path[:-4]
+        try:
+            with open(path) as f:
+                job = f.read().split()
+            # job file: id type label seconds delay slot created
+            fresh = len(job) == 7 and t - float(job[6]) <= JOB_TTL
+        except (OSError, ValueError):
+            continue
+        if not fresh:
+            os.replace(path, base + ".expired")
+            continue
+        write(base + ".sent", "%s %d" % (" ".join(job), t))
+        os.remove(path)
+        return "JOB " + " ".join(job[:6])
+    return "NONE"
+
+
+def relay_view(host, ip, t0, t1):
+    """What this Pi heard from that camera Pi between t0 and t1 (links.csv)."""
+    vals = []
+    try:
+        with open(os.path.join(OUT, "links.csv"), newline="") as f:
+            for row in csv.DictReader(f):
+                if row.get("kind") != "client" or not row.get("signal_dbm"):
+                    continue
+                if row.get("name") != host and not (ip and row.get("ip") == ip):
+                    continue
+                try:
+                    t = time.mktime(time.strptime(row["time"], "%Y-%m-%d %H:%M:%S"))
+                    v = float(row["signal_dbm"])
+                except (KeyError, TypeError, ValueError):
+                    continue
+                if t0 <= t <= t1:
+                    vals.append(v)
+    except OSError:
+        pass
+    if not vals:
+        return ["", "", ""]
+    return [fmt(statistics.median(vals)), fmt(min(vals)), fmt(max(vals))]
+
+
+def result(host, ip, jid, label, payload):
+    f = payload.split(",")
+    if not (JOBID_RE.fullmatch(jid) and WORD_RE.fullmatch(label)) or len(f) != 14 \
+            or not CTIME_RE.fullmatch(f[0]) or not NOTE_RE.fullmatch(f[13]) \
+            or not all(NUM_RE.fullmatch(x) for x in f[1:13]):
+        return "ERR bad result"
+    folder = os.path.join(RUN, "jobs", host)
+    done = os.path.join(folder, jid + ".done")
+    if os.path.exists(done):
+        return "OK"
+    ctime, delay, secs, samples, pct, smed, smin, smax, rate, loss, pms, mbit, mb, note = f
+    view = ["", "", ""]
+    try:
+        with open(os.path.join(folder, jid + ".sent")) as fh:
+            sent = fh.read().split()   # id type label seconds delay slot created delivered
+        t0 = float(sent[7]) + float(sent[4])
+        view = relay_view(host, ip, t0, t0 + float(sent[3]) + 5)
+    except (OSError, IndexError, ValueError):
+        pass
+    row = [stamp(), host, label, jid, delay, secs, samples, pct, smed, smin, smax] + view + \
+          [rate, loss, pms, mbit, mb, ctime, note]
+    append(os.path.join(OUT, "spots.csv"), SPOTS_HEAD, ",".join(row))
+    os.makedirs(folder, exist_ok=True)
+    open(done, "w").close()
+    return "OK"
+
+
+def speed(sock, host, ip, rest):
+    sock.settimeout(5)
+    n = len(rest)
+    first = last = time.monotonic() if rest else None
+    stop = time.monotonic() + 30
+    try:
+        while time.monotonic() < stop:
+            data = sock.recv(65536)
+            if not data:
+                break
+            last = time.monotonic()
+            if first is None:
+                first = last
+            n += len(data)
+    except OSError:
+        pass
+    secs = (last - first) if first is not None and last > first else 0.0
+    mbit = n * 8 / 1e6 / secs if secs > 0 else 0.0
+    reply(sock, "%d %.2f" % (n, secs))
+    append(os.path.join(OUT, "speed.csv"), SPEED_HEAD,
+           "%s,%s,%s,%d,%.2f,%.1f" % (stamp(), host, ip, n, secs, mbit))
+
+
+class Handler(socketserver.BaseRequestHandler):
+    def handle(self):
+        sock = self.request
+        sock.settimeout(10)
+        ip = self.client_address[0]
+        try:
+            line, rest = read_line(sock)
+        except OSError:
+            return
+        parts = line.split()
+        if len(parts) < 2 or not HOST_RE.fullmatch(parts[1]):
+            reply(sock, "ERR bad request")
+            return
+        cmd, host = parts[0], parts[1]
+        try:
+            if cmd == "POLL" and len(parts) == 2:
+                reply(sock, poll(host))
+            elif cmd == "RESULT" and len(parts) == 5:
+                reply(sock, result(host, ip, parts[2], parts[3], parts[4]))
+            elif cmd == "SPEED" and len(parts) == 2:
+                speed(sock, host, ip, rest)
+            else:
+                reply(sock, "ERR bad request")
+        except Exception as e:   # keep serving the other camera Pis
+            print("error from %s: %r" % (ip, e), file=sys.stderr, flush=True)
+            reply(sock, "ERR server")
+
+
+class Server(socketserver.ThreadingTCPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+
+def do_server():
+    """Runs as the nestrelay-server service."""
+    for d in (OUT, os.path.join(RUN, "jobs"), os.path.join(RUN, "seen")):
+        os.makedirs(d, exist_ok=True)
+    for _attempt in range(30):
+        try:
+            server = Server((RELAY_IP, PORT), Handler)
+            break
+        except OSError as e:
+            print("waiting for %s:%d (%s)" % (RELAY_IP, PORT, e), file=sys.stderr, flush=True)
+            time.sleep(1)
+    else:
+        die("could not listen on %s:%d" % (RELAY_IP, PORT))
+    print("listening on %s:%d" % (RELAY_IP, PORT), flush=True)
+    server.serve_forever()
+
+
+# ---- check ----
+
+def do_check():
+    if not shutil.which("iw"):
+        die("iw is missing. Install it with: sudo apt install -y iw")
+    # wlan0's own radio only: "iw list" also lists a USB WiFi adapter if one is plugged in
+    phy = read(SYS_NET + IFACE + "/phy80211/name")
+    text = cmd_out("iw", "phy", phy, "info") if phy else cmd_out("iw", "list")
+    combos, on = [], False
+    for line in text.splitlines():
+        if "valid interface combinations:" in line:
+            on = True
+            continue
+        if not on:
+            continue
+        if re.match(r"\t\t *\*", line):
+            combos.append(line)
+        elif re.match(r"\t\t +[^ *]", line) and combos:
+            combos[-1] += " " + line
+        else:
+            on = False
+    combos = [re.sub(r"\s+", " ", re.sub(r"^\s*\*\s*", "", c)) for c in combos]
+    if not combos:
+        print("iw list shows no interface combinations: this radio can't be a client and an AP at once.")
+        print("A relay would need a USB WiFi adapter as a second radio. 'start none' still works.")
+        return 1
+    print("Interface combinations this radio supports:")
+    for c in combos:
+        print("  " + c)
+    if any("managed" in c and re.search(r"[{ ,]AP[ ,}]", c) for c in combos):
+        print("Yes: one combination allows a client (managed) and an AP at the same time.")
+        print("'#channels <= 1' means both must use the same channel; nestrelay start does that.")
+        return 0
+    print("No combination allows a client and an AP together: a relay would need a USB WiFi adapter.")
+    print("'sudo nestrelay start none PASSWORD' still works for signal tests.")
+    return 1
+
+
+# ---- start and stop ----
+
+def restore():
+    """Stops the helpers, removes the relay network, and brings this Pi's own hotspot back."""
+    cmd_ok("systemctl", "stop", "nestrelay-log.service", "nestrelay-server.service")
+    cmd_ok("nmcli", "connection", "down", RELAY_CON)
+    cmd_ok("iw", "dev", VIF, "del")
+    for name in ("apif", "uplink"):
+        try:
+            os.remove(os.path.join(RUN, name))
+        except OSError:
+            pass
+    for name in ("jobs", "seen"):
+        shutil.rmtree(os.path.join(RUN, name), ignore_errors=True)
+    cmd_ok("nmcli", "device", "set", IFACE, "autoconnect", "yes")
+    prev = read(os.path.join(STATE, "prev"))
+    if prev:
+        log("Going back to %s" % prev)
+        if not cmd_ok("nmcli", "--wait", "30", "connection", "up", prev):
+            log("Could not bring %s back up; reboot the Pi" % prev)
+        os.remove(os.path.join(STATE, "prev"))
+    else:
+        log("No saved hotspot to return to; reboot the Pi to get it back")
+
+
+def background(unit, *args, env=("NESTRELAY_WORKER=1",)):
+    """Starts this script again as a systemd unit, so it outlives the SSH session."""
+    cmd = ["systemd-run", "--quiet", "--unit=" + unit, "--collect"]
+    cmd += ["--setenv=" + e for e in env]
+    return cmd_ok(*(cmd + [SELF] + list(args)), show_errors=True)
+
+
+def start_helpers():
+    os.makedirs(os.path.join(RUN, "jobs"), exist_ok=True)
+    os.makedirs(os.path.join(RUN, "seen"), exist_ok=True)
+    cmd_ok("systemctl", "stop", "nestrelay-log.service", "nestrelay-server.service")
+    cmd_ok("systemctl", "reset-failed", "nestrelay-log.service", "nestrelay-server.service")
+    if not background("nestrelay-log", "logloop"):
+        log("Could not start the link log")
+    if not background("nestrelay-server", "server"):
+        log("Could not start the spot test server")
+
+
+def add_interface():
+    """Adds the second, virtual interface for the relay network, on the same radio. It gets its
+    own address right away, because NetworkManager takes the interface as soon as it appears."""
+    mac = relay_mac()
+    if not cmd_ok("iw", "dev", VIF, "info"):
+        if not cmd_ok("iw", "dev", IFACE, "interface", "add", VIF, "type", "__ap", "addr", mac,
+                      show_errors=True):
+            log("Could not add %s: this radio may not support a client and an AP together" % VIF)
+            return False
+    cmd_ok("ip", "link", "set", VIF, "down")
+    if not cmd_ok("ip", "link", "set", VIF, "address", mac):
+        log("Could not set the %s address; keeping its own" % VIF)
+    for _wait in range(10):
+        if VIF in cmd_out("nmcli", "-t", "-f", "DEVICE", "device").splitlines():
+            break
+        sleep(1)
+    cmd_ok("nmcli", "device", "set", VIF, "managed", "yes")
+    cmd_ok("nmcli", "device", "set", VIF, "autoconnect", "no")
+    return True
+
+
+def join(uplink, tries):
+    """Joins the uplink. The first try can fail while the radio is still busy scanning."""
+    for attempt in range(1, tries + 1):
+        log("Joining %s (try %d)" % (uplink, attempt))
+        if cmd_ok("nmcli", "--wait", "45", "connection", "up", uplink):
+            return True
+        sleep(10)
+    return False
+
+
+def start_worker(uplink, ch):
+    for d in (OUT, STATE, RUN):
+        os.makedirs(d, exist_ok=True)
+    pw_file = os.path.join(STATE, "pw")
+    try:
+        with open(pw_file) as f:
+            pw = f.read()
+        os.remove(pw_file)
+    except OSError:
+        pw = ""
+    if not pw:
+        log("No relay password found; start again with: sudo nestrelay start %s PASSWORD" % uplink)
+        return 1
+    log("Start: uplink %s, relay network %s" % (uplink, RELAY_SSID))
+    # Remember this Pi's own hotspot so stop (or a failure) can return to it
+    prev = active_profile()
+    prev_file = os.path.join(STATE, "prev")
+    if prev and prev not in (uplink, RELAY_CON) and not read(prev_file):
+        write(prev_file, prev)
+    cmd_ok("nmcli", "radio", "wifi", "on")
+    if uplink == "none":
+        # Local network only: the relay network takes wlan0 itself
+        a = IFACE
+    else:
+        if not join(uplink, 3):
+            log("Could not join %s" % uplink)
+            restore()
+            return 1
+        cmd_ok("iw", "dev", IFACE, "set", "power_save", "off")
+        # Keeps this Pi's own hotspot from taking the radio if the uplink drops
+        cmd_ok("nmcli", "device", "set", IFACE, "autoconnect", "no")
+        ch = uplink_channel()
+        if ch < 1:
+            log("The uplink isn't on a 2.4 GHz channel")
+            restore()
+            return 1
+        addr = first_line(cmd_out("nmcli", "-g", "IP4.ADDRESS", "device", "show", IFACE))
+        log("Uplink %s joined on channel %d, address %s" % (uplink, ch, addr))
+        a = VIF
+        if not add_interface():
+            restore()
+            return 1
+        # Adding the interface can knock the client off; rejoin if so
+        if not uplink_ok():
+            log("The uplink dropped when %s was added; rejoining" % a)
+            if not cmd_ok("nmcli", "--wait", "45", "connection", "up", uplink):
+                log("Rejoin failed")
+                restore()
+                return 1
+            ch = uplink_channel()
+    write(os.path.join(RUN, "apif"), a)
+    write(os.path.join(RUN, "uplink"), uplink)
+    # The relay network, on the uplink's channel (one radio, one channel)
+    if have_profile(RELAY_CON):
+        cmd_ok("nmcli", "connection", "delete", RELAY_CON)
+    if not cmd_ok("nmcli", "connection", "add", "type", "wifi", "ifname", a, "con-name", RELAY_CON,
+                  "autoconnect", "no", "ssid", RELAY_SSID, "802-11-wireless.mode", "ap",
+                  "802-11-wireless.band", "bg", "802-11-wireless.channel", str(ch),
+                  "wifi-sec.key-mgmt", "wpa-psk", "wifi-sec.proto", "rsn",
+                  "wifi-sec.pairwise", "ccmp", "wifi-sec.group", "ccmp", "wifi-sec.pmf", "disable",
+                  "wifi-sec.psk", pw, "ipv4.method", "shared", "ipv4.addresses", RELAY_ADDR,
+                  "ipv6.method", "disabled", show_errors=True):
+        log("Could not create the relay network profile")
+        restore()
+        return 1
+    if not cmd_ok("nmcli", "--wait", "30", "connection", "up", RELAY_CON):
+        log("The relay network did not start: this radio may not run a client and an AP together")
+        restore()
+        return 1
+    cmd_ok("iw", "dev", a, "set", "power_save", "off")
+    if uplink == "none":
+        log("Relay up: %s on channel %d at %s, no uplink (local network only)" % (RELAY_SSID, ch, RELAY_IP))
+    else:
+        if not uplink_ok():
+            log("Warning: the uplink dropped after the relay network started")
+        web = cmd_out("curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", "--max-time", "10",
+                      "--interface", IFACE, "http://connectivitycheck.gstatic.com/generate_204")
+        log("Relay up: %s on channel %d at %s, uplink %s, internet check HTTP %s"
+            % (RELAY_SSID, ch, RELAY_IP, uplink, web or "none"))
+    start_helpers()
+    return 0
+
+
+def do_start(args):
+    need_root()
+    uplink = args[0] if len(args) > 0 else ""
+    pw = args[1] if len(args) > 1 else ""
+    ch = args[2] if len(args) > 2 else ""
+    if os.environ.get("NESTRELAY_WORKER") == "1":
+        return start_worker(uplink, int(ch) if ch.isdigit() else 0)
+    if not uplink or not pw:
+        die("Usage: sudo nestrelay start UPLINK PASSWORD  or  sudo nestrelay start none PASSWORD [CHANNEL]")
+    if uplink == "none":
+        ch = ch or str(DEFAULT_CHANNEL)
+        if not (ch.isdigit() and 1 <= int(ch) <= 11):
+            die("CHANNEL must be 1 to 11 (US 2.4 GHz channels).")
+    else:
+        if ch:
+            die("A channel can only be given with 'none'; with an uplink the relay uses the uplink's channel.")
+        if not have_profile(uplink):
+            die("No saved WiFi profile named %s. List them with: nmcli -t -f NAME,TYPE connection show" % uplink)
+    if not 8 <= len(pw) <= 63:
+        die("The relay password must be 8 to 63 characters.")
+    if relay_up():
+        die("The relay is already running. Stop it first: sudo nestrelay stop")
+    if uplink == "UCONN-GUEST":
+        print("Reminder: relaying UCONN-GUEST needs the relay Pi's MAC address registered with UConn.")
+    os.makedirs(STATE, exist_ok=True)
+    # The password goes to a root-only file, not onto the background job's command line
+    pw_file = os.path.join(STATE, "pw")
+    fd = os.open(pw_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(pw)
+    os.chmod(pw_file, 0o600)
+    unit = "nestrelay-%d" % time.time()
+    if uplink == "none":
+        if not background(unit, "start", "none", "-", ch):
+            die("Could not start the relay.")
+        print("Relay starting on channel %s with no uplink (%s). Your SSH session drops now." % (ch, unit))
+    else:
+        if not background(unit, "start", uplink):
+            die("Could not start the relay.")
+        print("Relay starting through %s (%s). Your SSH session drops now." % (uplink, unit))
+    print("In about a minute, join the WiFi network %s with your password, then run" % RELAY_SSID)
+    print("  ssh %s@%s" % (os.environ.get("SUDO_USER") or socket.gethostname(), RELAY_IP))
+    print("and: nestrelay status")
+    print("If %s never appears, the Pi went back to its own hotspot; see %s/relay.log there."
+          % (RELAY_SSID, OUT))
+    return 0
+
+
+def stop_worker():
+    # Send every camera Pi that checked in during the last 30 s back to its hotspot
+    jobs = [(h, write_job(h, "LEAVE", "-", 0, 0, 0)) for h in seen_hosts(30)]
+    if jobs:
+        log("Sending camera Pis back to their hotspots: %s" % " ".join(h for h, _ in jobs))
+        pending = len(jobs)
+        for _i in range(15):
+            pending = sum(os.path.exists(os.path.join(RUN, "jobs", h, j + ".job")) for h, j in jobs)
+            if pending == 0:
+                break
+            sleep(1)
+        if pending:
+            log("%d camera Pi(s) didn't hear it; they go back on their own after 10 minutes "
+                "without the relay" % pending)
+    restore()
+    log("Relay stopped")
+    return 0
+
+
+def do_stop():
+    need_root()
+    if os.environ.get("NESTRELAY_WORKER") == "1":
+        return stop_worker()
+    if not background("nestrelay-stop-%d" % time.time(), "stop"):
+        die("Could not stop the relay.")
+    print("Stopping. Camera Pis running relayprobe go back to their own hotspots within")
+    print("about 15 s, then the relay stops. If you're connected through %s, your" % RELAY_SSID)
+    print("SSH session drops; this Pi's own hotspot comes back in about a minute.")
+    return 0
+
+
+# ---- The link log ----
+
+def recover(uplink):
+    """Puts back what is down: the uplink, the relay network, or both. One radio can use only
+    one channel, so while the relay network is up the radio can't follow the uplink to another
+    channel (another access point). If the uplink is on the air but can't be joined, the relay
+    network goes down for a moment and comes back on the uplink's channel."""
+    if not uplink_ok():
+        log("Uplink %s lost for 30 s; trying to rejoin" % uplink)
+        ssid = cmd_out("nmcli", "-g", "802-11-wireless.ssid", "connection", "show", uplink).strip()
+        if cmd_ok("nmcli", "--wait", "30", "connection", "up", uplink):
+            log("Uplink rejoined on channel %d" % uplink_channel())
+        elif ssid in cmd_out("nmcli", "-t", "-f", "SSID", "device", "wifi", "list",
+                             "ifname", IFACE, "--rescan", "yes").splitlines():
+            cmd_ok("iw", "dev", VIF, "del")
+            log("Uplink rejoined" if join(uplink, 2) else "Uplink rejoin failed")
+        else:
+            log("Uplink rejoin failed: %s is not on the air" % ssid)
+    if not relay_up():
+        # On a new interface, like at the start: the old one can hang in a scan
+        cmd_ok("iw", "dev", VIF, "del")
+        sleep(2)
+        add_interface()
+        ch = uplink_channel()
+        if ch:
+            cmd_ok("nmcli", "connection", "modify", RELAY_CON, "802-11-wireless.channel", str(ch))
+        if cmd_ok("nmcli", "--wait", "30", "connection", "up", RELAY_CON):
+            log("Relay network back" + (" on channel %d" % ch if ch else ""))
+        else:
+            log("The relay network did not start; trying again in a minute")
+
+
+def do_logloop():
+    """Runs as the nestrelay-log service: one row for the uplink and one per device, every 5 s."""
+    a = ap_if()
+    uplink = read(os.path.join(RUN, "uplink"))
+    if not a:
+        return 1
+    os.makedirs(OUT, exist_ok=True)
+    links = os.path.join(OUT, "links.csv")
+    # Keep an older log whose columns differ, instead of mixing the two
+    if read(links) and first_line(read(links)) != LINKS_HEAD:
+        os.replace(links, os.path.join(OUT, "links-old-%s.csv" % datetime.now().strftime("%Y%m%d-%H%M%S")))
+    if not read(links):
+        write(links, LINKS_HEAD)
+    down, last_try = 0, 0
+    while read(os.path.join(RUN, "apif")):
+        t = now()
+        info = cmd_out("iw", "dev", a, "info")
+        ch = ""
+        for line in info.splitlines():
+            w = line.split()
+            if w and w[0] == "channel" and len(w) > 1:
+                ch = w[1]
+                break
+        rows = []
+        if uplink and uplink != "none":
+            link = cmd_out("iw", "dev", IFACE, "link")
+            if link.startswith("Connected to"):
+                ip4 = ""
+                for line in cmd_out("ip", "-4", "-o", "addr", "show", "dev", IFACE).splitlines():
+                    w = line.split()
+                    if len(w) > 3:
+                        ip4 = w[3].split("/")[0]
+                        break
+                f = link_fields(link)
+                try:
+                    c = freq_channel(int(float(f["freq"])))
+                except ValueError:
+                    c = 0
+                rows.append([t, "uplink", uplink, f["bssid"], ip4, f["signal"], f["tx"], f["rx"],
+                             "", "", "", str(c) if c else "", ""])
+            else:
+                rows.append([t, "uplink", uplink] + [""] * 9 + ["down"])
+            down = 0 if link.startswith("Connected to") and "type AP" in info else down + 1
+            if down >= 6 and uptime_s() - last_try >= RETRY_EVERY:
+                with open(links, "a") as fh:
+                    fh.writelines(",".join(r) + "\n" for r in rows)
+                rows = []
+                recover(uplink)
+                last_try = uptime_s()
+        for mac, name, ip, s, tx, rx, ina, ret, fail in client_rows(a):
+            rows.append([t, "client", name, mac, ip, s, tx, rx, ina, ret, fail, ch, ""])
+        with open(links, "a") as fh:
+            fh.writelines(",".join(r) + "\n" for r in rows)
+        sleep(LOG_EVERY)
+    return 0
+
+
+# ---- spot, results, show, status ----
+
+def spot_rows():
+    try:
+        with open(os.path.join(OUT, "spots.csv")) as f:
+            return [line.rstrip("\n").split(",") for line in f][1:]
+    except OSError:
+        return []
+
+
+def num(x):
+    """The number at the start of x, or 0."""
+    m = re.match(r"\s*[-+]?(\d+\.?\d*|\.\d+)", x)
+    return float(m.group(0)) if m else 0.0
+
+
+def print_result(job_id):
+    """Prints one spot result from spots.csv by job id; False if it isn't there yet."""
+    found = False
+    for r in spot_rows():
+        if len(r) < 21 or r[3] != job_id:
+            continue
+        found = True
+        d = [x if x != "" else "?" for x in r]
+        if r[7] == "" or num(r[7]) == 0:
+            print("%s at %s: no link to the relay during the %s s measurement" % (r[1], r[2], r[5]))
+            continue
+        # Oscium/MetaGeek rule of thumb, "suggestions only"
+        if r[8] == "":
+            v = "unknown"
+        elif num(r[8]) >= -67:
+            v = "very good"
+        elif num(r[8]) >= -70:
+            v = "okay"
+        elif num(r[8]) >= -80:
+            v = "not good"
+        else:
+            v = "unusable"
+        print("%s at %s: camera hears relay %s dBm (%s to %s), relay hears camera %s dBm, "
+              "linked %s%% of the time" % (r[1], r[2], d[8], d[9], d[10], d[11], r[7]))
+        print("    signal %s; link rate %s Mbit/s; ping loss %s%%, %s ms; speed to relay %s Mbit/s%s"
+              % (v, d[14], d[15], d[16], d[17], "; note: " + r[20] if r[20] else ""))
+    return found
+
+
+def do_spot(args):
+    need_root()
+    target, label, secs, delay = "", "", "30", "0"
+    values = []
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a == "--in":
+            if i + 1 >= len(args):
+                die("--in needs a number of seconds.")
+            delay = args[i + 1]
+            i += 2
+            continue
+        if a.startswith("--in="):
+            delay = a[5:]
+            i += 1
+            continue
+        values.append(a)
+        i += 1
+    if len(values) > 3:
+        die("Too many values. Usage: sudo nestrelay spot CAMERA|all LABEL [SECONDS] [--in N]")
+    if len(values) > 0:
+        target = values[0]
+    if len(values) > 1:
+        label = values[1]
+    if len(values) > 2:
+        secs = values[2]
+    if not target or not label:
+        die("Usage: sudo nestrelay spot CAMERA|all LABEL [SECONDS] [--in N]  "
+            "(for example: sudo nestrelay spot camera10 P1)")
+    if target != "all" and not HOST_RE.fullmatch(target):
+        die("CAMERA is a hostname like camera10, or all.")
+    if not WORD_RE.fullmatch(label):
+        die("LABEL: up to 32 letters, numbers, - and _, for example P1 or 20m-north.")
+    if not (secs.isdigit() and 10 <= int(secs) <= 300):
+        die("SECONDS must be 10 to 300.")
+    if not (delay.isdigit() and int(delay) <= 1800):
+        die("--in must be 0 to 1800 seconds.")
+    secs, delay = int(secs), int(delay)
+    if not relay_up():
+        die("The relay isn't running. Start it first: sudo nestrelay start UPLINK PASSWORD")
+    if not cmd_ok("systemctl", "is-active", "--quiet", "nestrelay-server.service"):
+        die("The spot test server isn't running; see %s/relay.log" % OUT)
+    if target == "all":
+        hosts = seen_hosts(30)
+        if not hosts:
+            die("No camera Pi has checked in during the last 30 s. On each one, run: sudo relayprobe join")
+    else:
+        hosts = [target]
+        if target not in seen_hosts(30):
+            print("Note: %s hasn't checked in during the last 30 s; the request waits up to 10 minutes for it."
+                  % target)
+    ids = [write_job(h, "SPOT", label, secs, delay, slot) for slot, h in enumerate(hosts)]
+    print("Asked %s to measure at %s: %d s of signal and ping, then a 5 s speed test."
+          % (" ".join(hosts), label, secs))
+    if delay > 0:
+        print("It starts in %d s: put the Pi at %s now and step away from it." % (delay, label))
+    print("Waiting for the result (Ctrl+C stops waiting; the test still runs)...", flush=True)
+    deadline = uptime_s() + delay + secs + len(hosts) * 8 + 75
+    while True:
+        have = {r[3] for r in spot_rows() if len(r) > 3}
+        if all(i in have for i in ids) or uptime_s() >= deadline:
+            break
+        sleep(2)
+    for h, job_id in zip(hosts, ids):
+        if not print_result(job_id):
+            print("%s at %s: no result yet. A Pi that lost the relay sends it when it's back in range; "
+                  "check with: nestrelay results" % (h, label))
+    return 0
+
+
+def do_results():
+    rows = spot_rows()
+    if not rows:
+        print("No spot results yet.")
+        return 0
+    out = [["time", "camera", "spot", "cam_dBm", "relay_dBm", "linked_%", "rate_Mbit", "loss_%",
+            "ping_ms", "speed_Mbit", "note"]]
+    for r in rows:
+        r = r + [""] * (21 - len(r))
+        out.append([r[0], r[1], r[2]] + [r[i] or "-" for i in (8, 11, 7, 14, 15, 16, 17, 20)])
+    table(out)
+    return 0
+
+
+def do_show(args):
+    minutes = args[0] if args else "10"
+    if not (minutes.isdigit() and int(minutes) >= 1):
+        die("MINUTES must be a whole number above 0.")
+    try:
+        with open(os.path.join(OUT, "links.csv")) as f:
+            rows = [line.rstrip("\n").split(",") for line in f][1:]
+    except OSError:
+        rows = []
+    if not rows:
+        print("No link log yet. It starts with: sudo nestrelay start ...")
+        return 0
+    cutoff = (datetime.now() - timedelta(minutes=int(minutes))).strftime("%Y-%m-%d %H:%M:%S")
+    print("What this Pi heard over the last %s minutes (median signal, lowest to highest):" % minutes)
+    recent = [r + [""] * (13 - len(r)) for r in rows if r and r[0] >= cutoff]
+    keys = sorted({(r[1], r[2] or r[3]) for r in recent})
+    for kind, key in keys:
+        mine = [r for r in recent if r[1] == kind and key in (r[2], r[3])]
+        cnt, med, lo, hi = stats([r[5] for r in mine])
+        rate = stats([r[6] for r in mine])[1]
+        if cnt:
+            print("  %-7s %-18s %s dBm (%s to %s), link rate %s Mbit/s, %d of %d samples"
+                  % (kind, key, med, lo, hi, rate or "?", cnt, len(mine)))
+        else:
+            print("  %-7s %-18s no signal reading in %d samples" % (kind, key, len(mine)))
+    return 0
+
+
+def do_status():
+    a = ap_if()
+    print("Uplink (%s):" % IFACE)
+    if read(os.path.join(RUN, "uplink")) == "none":
+        print("  none (local network only)")
+    elif uplink_ok():
+        f = link_fields(cmd_out("iw", "dev", IFACE, "link"))
+        print("  access point " + f["bssid"])
+        print("  network " + f["ssid"])
+        print("  frequency %s MHz" % f["freq"])
+        print("  signal %s dBm" % f["signal"])
+        print("  link rate %s Mbit/s" % f["tx"])
+    else:
+        print("  not connected as a client")
+    print("Relay network:")
+    if relay_up():
+        for line in cmd_out("iw", "dev", a, "info").splitlines():
+            w = line.split()
+            if w and w[0] in ("ssid", "type", "channel"):
+                print("  " + line.strip())
+        n = sum(1 for line in cmd_out("iw", "dev", a, "station", "dump").splitlines()
+                if line.startswith("Station"))
+        print("  devices connected: %d" % n)
+        for mac, name, ip, s, tx, rx, *_ in client_rows(a):
+            print("    %-16s %-15s %s  signal %s dBm  link rate %s Mbit/s"
+                  % (name or "?", ip or "?", mac, s or "?", rx or "?"))
+        print("  camera Pis running relayprobe (checked in within 30 s): %s"
+              % "".join(h + " " for h in seen_hosts(30)))
+        log_state = cmd_out("systemctl", "is-active", "nestrelay-log.service").strip()
+        server_state = cmd_out("systemctl", "is-active", "nestrelay-server.service").strip()
+        print("  link log: %s, spot test server: %s" % (log_state, server_state))
+    else:
+        print("  not running")
+    tx = read(SYS_NET + IFACE + "/statistics/tx_bytes", "0")
+    rx = read(SYS_NET + IFACE + "/statistics/rx_bytes", "0")
+    print("wlan0 traffic since boot: sent %d MB, received %d MB"
+          % (int(tx or 0) // 1000000, int(rx or 0) // 1000000))
+    lines = read(os.path.join(OUT, "relay.log")).splitlines()
+    if lines:
+        print("Last log lines:")
+        for line in lines[-5:]:
+            print("  " + line)
+    return 0
+
+
+def main(argv):
+    sys.stdout.reconfigure(line_buffering=True)
+    cmd, args = (argv[0], argv[1:]) if argv else ("", [])
+    worker = os.environ.get("NESTRELAY_WORKER") == "1"
+    if cmd == "check":
+        return do_check()
+    if cmd == "start":
+        return do_start(args)
+    if cmd == "stop":
+        return do_stop()
+    if cmd == "status":
+        return do_status()
+    if cmd == "spot":
+        return do_spot(args)
+    if cmd == "results":
+        return do_results()
+    if cmd == "show":
+        return do_show(args)
+    if cmd == "logloop":
+        if not worker:
+            die("This runs as the nestrelay-log service.")
+        return do_logloop()
+    if cmd == "server":
+        if not worker:
+            die("This runs as the nestrelay-server service.")
+        return do_server()
+    usage()
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

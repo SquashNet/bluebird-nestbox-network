@@ -1,0 +1,43 @@
+BSS 02:00:00:00:aa:01(on wlan0)
+	last seen: 1734.512s [boottime]
+	TSF: 4061238347 usec (0d, 01:07:41)
+	freq: 2437.0
+	beacon interval: 100 TUs
+	capability: ESS ShortSlotTime (0x0401)
+	signal: -63.00 dBm
+	last seen: 320 ms ago
+	SSID: UCONN-GUEST
+	Supported rates: 1.0* 2.0* 5.5* 11.0* 6.0 9.0 12.0 18.0
+	DS Parameter set: channel 6
+BSS 02:00:00:00:aa:02(on wlan0)
+	last seen: 1734.700s [boottime]
+	TSF: 4061238001 usec (0d, 01:07:41)
+	freq: 2462.0
+	beacon interval: 100 TUs
+	capability: ESS ShortSlotTime (0x0401)
+	signal: -78.00 dBm
+	last seen: 140 ms ago
+	SSID: UCONN-GUEST
+	DS Parameter set: channel 11
+BSS 02:00:00:00:bb:01(on wlan0)
+	last seen: 1734.705s [boottime]
+	freq: 2412.0
+	capability: ESS Privacy ShortSlotTime (0x0411)
+	signal: -71.00 dBm
+	last seen: 135 ms ago
+	SSID: UCONN-SECURE
+	DS Parameter set: channel 1
+BSS 02:00:00:00:cc:01(on wlan0)
+	last seen: 1733.100s [boottime]
+	freq: 2437.0
+	capability: ESS Privacy (0x0011)
+	signal: -85.00 dBm
+	last seen: 1740 ms ago
+	SSID: Field Station
+BSS 02:00:00:00:dd:01(on wlan0)
+	last seen: 1708.000s [boottime]
+	freq: 2412.0
+	capability: ESS (0x0001)
+	signal: -55.00 dBm
+	last seen: 26700 ms ago
+	SSID: OldNet

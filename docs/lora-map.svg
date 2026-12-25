@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="720" viewBox="0 0 1500 720" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#222"/>
+    </marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2f6db5"/>
+    </marker>
+  </defs>
+  <rect width="1500" height="720" fill="#ffffff"/>
+  <text x="30" y="40" font-size="17" font-weight="bold" fill="#444">TWO PIS TALKING OVER LORA (no WiFi, no internet, no gateway)</text>
+
+  <!-- camera10 -->
+  <text x="330" y="82" font-size="15" font-weight="bold" text-anchor="middle" fill="#444">NEST BOX A</text>
+  <rect x="30" y="100" width="250" height="230" rx="10" fill="#f2f2f2" stroke="#555" stroke-width="2"/>
+  <text x="155" y="133" font-size="22" font-weight="bold" text-anchor="middle">camera10</text>
+  <text x="155" y="155" font-size="14" text-anchor="middle" fill="#555">Raspberry Pi Zero 2 W</text>
+  <rect x="50" y="170" width="210" height="46" rx="6" fill="#fff" stroke="#888"/>
+  <text x="155" y="190" font-size="14" font-weight="bold" text-anchor="middle">loralink</text>
+  <text x="155" y="207" font-size="13" text-anchor="middle">our script</text>
+  <rect x="50" y="228" width="210" height="36" rx="6" fill="#fff" stroke="#888"/>
+  <text x="155" y="251" font-size="14" text-anchor="middle">middle USB port (data)</text>
+  <rect x="50" y="276" width="210" height="36" rx="6" fill="#fff" stroke="#888"/>
+  <text x="155" y="299" font-size="14" text-anchor="middle">PWR IN port (power)</text>
+  <rect x="50" y="380" width="210" height="44" rx="10" fill="#fff" stroke="#555" stroke-width="2"/>
+  <text x="155" y="407" font-size="15" text-anchor="middle">power bank</text>
+  <line x1="155" y1="378" x2="155" y2="334" stroke="#222" stroke-width="3" marker-end="url(#a)"/>
+
+  <!-- T-Beam A -->
+  <rect x="400" y="100" width="230" height="230" rx="10" fill="#e8f0fa" stroke="#2f6db5" stroke-width="2"/>
+  <text x="515" y="133" font-size="20" font-weight="bold" text-anchor="middle">LilyGO T-Beam</text>
+  <text x="515" y="155" font-size="14" text-anchor="middle" fill="#555">LoRa board, 915 MHz</text>
+  <rect x="418" y="170" width="194" height="46" rx="6" fill="#fff" stroke="#888"/>
+  <text x="515" y="190" font-size="14" font-weight="bold" text-anchor="middle">Meshtastic firmware</text>
+  <text x="515" y="207" font-size="13" text-anchor="middle">scrambles with the key</text>
+  <rect x="418" y="228" width="194" height="36" rx="6" fill="#fff" stroke="#888"/>
+  <text x="515" y="251" font-size="14" text-anchor="middle">LoRa radio</text>
+  <text x="515" y="291" font-size="13" text-anchor="middle" fill="#b03a2e">screw the antenna on</text>
+  <text x="515" y="309" font-size="13" text-anchor="middle" fill="#b03a2e">before giving it power</text>
+
+  <!-- T-Beam B -->
+  <rect x="870" y="100" width="230" height="230" rx="10" fill="#e8f0fa" stroke="#2f6db5" stroke-width="2"/>
+  <text x="985" y="133" font-size="20" font-weight="bold" text-anchor="middle">LilyGO T-Beam</text>
+  <text x="985" y="155" font-size="14" text-anchor="middle" fill="#555">LoRa board, 915 MHz</text>
+  <rect x="888" y="170" width="194" height="46" rx="6" fill="#fff" stroke="#888"/>
+  <text x="985" y="190" font-size="14" font-weight="bold" text-anchor="middle">Meshtastic firmware</text>
+  <text x="985" y="207" font-size="13" text-anchor="middle">unscrambles with the key</text>
+  <rect x="888" y="228" width="194" height="36" rx="6" fill="#fff" stroke="#888"/>
+  <text x="985" y="251" font-size="14" text-anchor="middle">LoRa radio</text>
+  <text x="985" y="291" font-size="13" text-anchor="middle" fill="#b03a2e">screw the antenna on</text>
+  <text x="985" y="309" font-size="13" text-anchor="middle" fill="#b03a2e">before giving it power</text>
+
+  <!-- camera11 -->
+  <text x="1170" y="82" font-size="15" font-weight="bold" text-anchor="middle" fill="#444">NEST BOX B</text>
+  <rect x="1220" y="100" width="250" height="230" rx="10" fill="#f2f2f2" stroke="#555" stroke-width="2"/>
+  <text x="1345" y="133" font-size="22" font-weight="bold" text-anchor="middle">camera11</text>
+  <text x="1345" y="155" font-size="14" text-anchor="middle" fill="#555">Raspberry Pi Zero 2 W</text>
+  <rect x="1240" y="170" width="210" height="46" rx="6" fill="#fff" stroke="#888"/>
+  <text x="1345" y="190" font-size="14" font-weight="bold" text-anchor="middle">loralink</text>
+  <text x="1345" y="207" font-size="13" text-anchor="middle">our script</text>
+  <rect x="1240" y="228" width="210" height="36" rx="6" fill="#fff" stroke="#888"/>
+  <text x="1345" y="251" font-size="14" text-anchor="middle">middle USB port (data)</text>
+  <rect x="1240" y="276" width="210" height="36" rx="6" fill="#fff" stroke="#888"/>
+  <text x="1345" y="299" font-size="14" text-anchor="middle">PWR IN port (power)</text>
+  <rect x="1240" y="380" width="210" height="44" rx="10" fill="#fff" stroke="#555" stroke-width="2"/>
+  <text x="1345" y="407" font-size="15" text-anchor="middle">power bank</text>
+  <line x1="1345" y1="378" x2="1345" y2="334" stroke="#222" stroke-width="3" marker-end="url(#a)"/>
+
+  <!-- Links -->
+  <line x1="264" y1="246" x2="396" y2="246" stroke="#222" stroke-width="3" marker-start="url(#a)" marker-end="url(#a)"/>
+  <text x="340" y="222" font-size="13" text-anchor="middle">USB cable</text>
+  <text x="340" y="270" font-size="13" text-anchor="middle">+ OTG</text>
+  <text x="340" y="286" font-size="13" text-anchor="middle">adapter</text>
+  <line x1="634" y1="246" x2="866" y2="246" stroke="#2f6db5" stroke-width="3" stroke-dasharray="9 6" marker-start="url(#b)" marker-end="url(#b)"/>
+  <text x="750" y="200" font-size="15" font-weight="bold" text-anchor="middle" fill="#2f6db5">LoRa radio</text>
+  <text x="750" y="222" font-size="13" text-anchor="middle" fill="#2f6db5">902 to 928 MHz (US)</text>
+  <text x="750" y="272" font-size="13" text-anchor="middle" fill="#2f6db5">short text lines only,</text>
+  <text x="750" y="289" font-size="13" text-anchor="middle" fill="#2f6db5">about 1,070 bit/s</text>
+  <line x1="1104" y1="246" x2="1236" y2="246" stroke="#222" stroke-width="3" marker-start="url(#a)" marker-end="url(#a)"/>
+  <text x="1160" y="222" font-size="13" text-anchor="middle">USB cable</text>
+  <text x="1160" y="270" font-size="13" text-anchor="middle">+ OTG</text>
+  <text x="1160" y="286" font-size="13" text-anchor="middle">adapter</text>
+
+  <!-- What must match -->
+  <rect x="400" y="370" width="700" height="132" rx="10" fill="#fff" stroke="#2f6db5" stroke-width="2"/>
+  <text x="750" y="397" font-size="16" font-weight="bold" text-anchor="middle" fill="#2f6db5">There is no pairing step. Two boards hear each other when these match:</text>
+  <text x="430" y="424" font-size="14">1. band: US</text>
+  <text x="430" y="446" font-size="14">2. speed setting: Long Fast (the default)</text>
+  <text x="790" y="424" font-size="14">3. channel name: nestbox</text>
+  <text x="790" y="446" font-size="14">4. channel key: random, secret</text>
+  <text x="750" y="471" font-size="14" text-anchor="middle" fill="#555">"loralink setup" sets them on the first board and prints a LINK that gives the second board</text>
+  <text x="750" y="489" font-size="14" text-anchor="middle" fill="#555">the same four.</text>
+
+  <!-- One ping -->
+  <text x="30" y="545" font-size="16" font-weight="bold" fill="#444">What one ping does</text>
+  <text x="30" y="572" font-size="14" fill="#222">1. On camera10 you type: loralink ping camera11. The script hands its board the line "camera10> ping camera11 539.1" over USB.</text>
+  <text x="30" y="595" font-size="14" fill="#222">2. The board waits until the channel is quiet, then sends the line by radio. Every board in range with the same key reads it.</text>
+  <text x="30" y="618" font-size="14" fill="#222">3. On camera11, "loralink listen" sees its own name in the line and answers "camera11> pong camera10 539.1 ..." with the signal it heard.</text>
+  <text x="30" y="641" font-size="14" fill="#222">4. camera10 prints the signal in both directions and how long the round trip took, and both Pis write it to ~/loralink.csv.</text>
+
+  <!-- Legend -->
+  <line x1="30" y1="680" x2="90" y2="680" stroke="#222" stroke-width="3"/>
+  <text x="100" y="685" font-size="13" fill="#444">cable</text>
+  <line x1="190" y1="680" x2="250" y2="680" stroke="#2f6db5" stroke-width="3" stroke-dasharray="9 6"/>
+  <text x="260" y="685" font-size="13" fill="#444">radio</text>
+</svg>

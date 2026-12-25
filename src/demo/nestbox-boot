@@ -1,0 +1,63 @@
+#!/bin/bash
+# /usr/local/bin/nestbox-boot: run by the demo's boot services (install.sh sets them up).
+#
+#   nestbox-boot relay    nestbox-relay.service (camera11): waits 30 s, then
+#                         "nestrelay start UPLINK PASSWORD": joins UCONN-GUEST
+#                         and shares it as nestrelay
+#   nestbox-boot join     nestbox-join.service (camera10): waits 60 s, then
+#                         "relayprobe join JOIN_MINUTES"
+#   nestbox-boot listen   nestbox-cmdlisten.service (camera10): runs
+#                         "cmdlisten NTFY_TOPIC HOTSPOT"
+#
+# A file named STOP in the nestbox-demo folder on the card's boot partition
+# (put it there from Windows) makes all three do nothing at the next boot, so
+# the Pi stays on its own hotspot.
+# Settings: /etc/nestbox-demo.conf (the relay password: /etc/nestbox-demo.secret)
+# Log: journalctl -u nestbox-relay -u nestbox-join -u nestbox-cmdlisten
+
+set -u
+R=${NESTBOX_TEST_ROOT:-}          # empty on a Pi; a temp folder in tests
+CONF=$R/etc/nestbox-demo.conf
+SECRET=$R/etc/nestbox-demo.secret
+BIN=$R/usr/local/bin
+BOOT_WAIT=${NESTBOX_BOOT_WAIT:-30}
+JOIN_WAIT=${NESTBOX_JOIN_WAIT:-60}
+
+get() {  # FILE KEY: the value of KEY=value (last one wins), quotes and CRs removed
+    sed -n "s/^[[:space:]]*$2[[:space:]]*=//p" "$1" 2>/dev/null | tr -d '\r' | tail -n 1 |
+        sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/"
+}
+
+[ -r "$CONF" ] || { echo "No $CONF: run install.sh first."; exit 1; }
+CARD_DIR=$(get "$CONF" CARD_DIR)
+if [ -n "$CARD_DIR" ] && [ -e "$CARD_DIR/STOP" ]; then
+    echo "Found $CARD_DIR/STOP: doing nothing this boot. Delete STOP to turn the demo back on."
+    exit 0
+fi
+
+case "${1:-}" in
+relay)
+    uplink=$(get "$CONF" UPLINK)
+    pw=$(get "$SECRET" RELAY_PASSWORD)
+    [ -n "$uplink" ] && [ -n "$pw" ] || { echo "UPLINK or the relay password is missing: rerun install.sh relay."; exit 1; }
+    echo "Waiting ${BOOT_WAIT} s for NetworkManager, then starting nestrelay through $uplink."
+    sleep "$BOOT_WAIT"
+    exec "$BIN/nestrelay" start "$uplink" "$pw"
+    ;;
+join)
+    minutes=$(get "$CONF" JOIN_MINUTES)
+    echo "Waiting ${JOIN_WAIT} s, then joining nestrelay for ${minutes:-480} minutes."
+    sleep "$JOIN_WAIT"
+    exec "$BIN/relayprobe" join "${minutes:-480}"
+    ;;
+listen)
+    topic=$(get "$CONF" NTFY_TOPIC)
+    hotspot=$(get "$CONF" HOTSPOT)
+    [ -n "$topic" ] && [ -n "$hotspot" ] || { echo "NTFY_TOPIC or HOTSPOT is missing: rerun install.sh camera."; exit 1; }
+    exec "$BIN/cmdlisten" "$topic" "$hotspot"
+    ;;
+*)
+    echo "Usage: nestbox-boot relay|join|listen (run by the nestbox demo services)"
+    exit 1
+    ;;
+esac

@@ -1,0 +1,19 @@
+# /etc/systemd/system/loralink@.service
+# Keeps "loralink listen 10" running from boot: answers the other Pis and sends
+# this Pi's status every 10 minutes. The part after @ is your login name on the Pi.
+# Turn on:   sudo systemctl enable --now loralink@camera10.service
+# Turn off:  sudo systemctl disable --now loralink@camera10.service
+# Stop it for a while, to run ping or status on this Pi:
+#            sudo systemctl stop loralink@camera10.service
+
+[Unit]
+Description=LoRa link: answer the other Pis and send this Pi's status every 10 minutes
+
+[Service]
+User=%i
+ExecStart=/usr/local/bin/loralink listen 10
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

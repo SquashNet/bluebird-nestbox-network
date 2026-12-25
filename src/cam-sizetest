@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+# /usr/local/bin/cam-sizetest
+# Records a test clip with Sila's video settings (640x480, H.264) at the frame rate
+# you choose, then reports how big one hour of video would be. Run it twice at two
+# frame rates to see whether frame rate changes file size when the bitrate is fixed.
+#
+#   cam-sizetest [MINUTES] [FPS] [BITRATE]     defaults: 10 minutes, 2 fps, 1000000
+#   example:  cam-sizetest 10 2    then    cam-sizetest 10 30
+#
+# Results: /var/tmp/cam-sizetest.csv
+# The clip stays at /var/tmp/cam-sizetest-<fps>fps.h264 (overwritten next time).
+# Power: camera and encoder run only during the test. Data: nothing is uploaded.
+
+import os
+import sys
+import time
+from datetime import datetime
+
+from picamera2 import Picamera2
+from picamera2.encoders import H264Encoder
+
+minutes = float(sys.argv[1]) if len(sys.argv) > 1 else 10.0
+fps = float(sys.argv[2]) if len(sys.argv) > 2 else 2.0
+bitrate = int(sys.argv[3]) if len(sys.argv) > 3 else 1000000
+if minutes <= 0 or fps <= 0 or bitrate <= 0:
+    sys.exit("MINUTES, FPS and BITRATE must all be above 0.")
+
+clip = f"/var/tmp/cam-sizetest-{fps:g}fps.h264"
+log = "/var/tmp/cam-sizetest.csv"
+
+# FrameDurationLimits is the time per frame in microseconds (Picamera2 manual).
+# Setting both limits to the same value fixes the frame rate.
+frame_us = int(1_000_000 / fps)
+
+picam2 = Picamera2()
+config = picam2.create_video_configuration(
+    main={"size": (640, 480)},
+    controls={"FrameDurationLimits": (frame_us, frame_us)},
+)
+picam2.configure(config)
+encoder = H264Encoder(bitrate)
+
+print(f"Recording {minutes:g} min at {fps:g} fps with a {bitrate} bit/s target...")
+picam2.start_recording(encoder, clip)
+try:
+    time.sleep(minutes * 60)
+finally:
+    picam2.stop_recording()
+    picam2.close()
+
+size = os.path.getsize(clip)
+mb_per_hour = size / 1e6 * 60 / minutes
+actual_bps = size * 8 / (minutes * 60)
+
+new_log = not os.path.exists(log)
+with open(log, "a") as f:
+    if new_log:
+        f.write("time,minutes,fps,target_bps,bytes,actual_bps,MB_per_hour\n")
+    f.write(f"{datetime.now():%Y-%m-%d %H:%M:%S},{minutes:g},{fps:g},{bitrate},"
+            f"{size},{actual_bps:.0f},{mb_per_hour:.1f}\n")
+
+print(f"{size} bytes in {minutes:g} min, so about {mb_per_hour:.1f} MB per hour "
+      f"(actual {actual_bps / 1e6:.2f} Mbit/s against a {bitrate / 1e6:.2f} Mbit/s target).")
+print(f"Clip: {clip}   Results: {log}")

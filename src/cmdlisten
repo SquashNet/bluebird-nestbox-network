@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+# /usr/local/bin/cmdlisten
+"""cmdlisten TOPIC HOTSPOT: waits for commands on ntfy.sh/TOPIC and runs only those listed below.
+Replies go to ntfy.sh/TOPIC-reply. The Pi makes the connection (outgoing), so it works behind NAT,
+including a camera Pi behind the relay (two NATs: the relay Pi's, then UConn's).
+
+Start it as a background service, with a random topic and this Pi's hotspot profile:
+  T=nestbox-$(tr -dc a-z0-9 < /dev/urandom | head -c 16); echo "$T"
+  H=$(nmcli -g GENERAL.CONNECTION device show wlan0 | head -n 1); echo "$H"
+  sudo systemd-run --unit=cmdlisten /usr/local/bin/cmdlisten "$T" "$H"
+Commands: ping, status, home (back to the hotspot), shutdown. Anything else is ignored.
+It doesn't come back after a reboot. How to use it: docs/runbook.md
+"""
+
+import socket
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from datetime import datetime
+
+NTFY = "https://ntfy.sh"
+READ_TIMEOUT = 120   # ntfy sends a keepalive line about every 45 s; reconnect if none comes
+
+
+def sleep(seconds):
+    time.sleep(seconds)
+
+
+def out(*cmd):
+    try:
+        return subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                              text=True).stdout.strip()
+    except OSError:
+        return ""
+
+
+def first_line(text):
+    lines = text.splitlines()
+    return lines[0] if lines else ""
+
+
+def reply(topic, text):
+    body = "%s %s: %s" % (socket.gethostname(), datetime.now().strftime("%H:%M:%S"), text)
+    try:
+        urllib.request.urlopen("%s/%s-reply" % (NTFY, topic), data=body.encode(), timeout=10).close()
+    except (OSError, ValueError):
+        pass
+
+
+def network():
+    return first_line(out("nmcli", "-g", "GENERAL.CONNECTION", "device", "show", "wlan0"))
+
+
+def go_home(hotspot):
+    if subprocess.run(["systemctl", "is-active", "--quiet", "relayprobe-run"]).returncode == 0:
+        out("/usr/local/bin/relayprobe", "leave")   # on the relay: relayprobe takes the Pi home itself
+    else:
+        out("systemctl", "stop", "guest-test")
+        subprocess.run(["nmcli", "--wait", "30", "connection", "up", hotspot])
+
+
+def handle(topic, hotspot, cmd):
+    if cmd == "":
+        return
+    if cmd == "ping":
+        reply(topic, "pong")
+    elif cmd == "status":
+        reply(topic, "%s, network %s, clock synced %s" % (
+            out("uptime", "-p"), network(),
+            out("timedatectl", "show", "-p", "NTPSynchronized", "--value")))
+    elif cmd == "home":
+        reply(topic, "going back to %s" % hotspot)
+        go_home(hotspot)
+    elif cmd == "shutdown":
+        reply(topic, "shutting down")
+        sleep(2)
+        subprocess.run(["systemctl", "poweroff"])
+    else:
+        reply(topic, "ignored: %s" % cmd)
+
+
+def main(argv):
+    if len(argv) != 2:
+        print(__doc__.strip(), file=sys.stderr)
+        return 1
+    topic, hotspot = argv
+    while True:
+        try:
+            with urllib.request.urlopen("%s/%s/raw" % (NTFY, topic), timeout=READ_TIMEOUT) as stream:
+                reply(topic, "connected")   # only now: a command sent before this would be lost
+                for raw in stream:
+                    handle(topic, hotspot, raw.decode(errors="replace").strip())
+        except (OSError, ValueError, urllib.error.URLError):
+            pass
+        sleep(5)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""Stand-in for ip (iproute2), for tests only. Handles the calls the scripts make:
+  ip link set DEV down|up          ip link set DEV address MAC
+  ip -4 -o addr show dev DEV       ip -4 route show default dev DEV
+A device counts as connected while the fake nmcli has a client profile active on it.
+"""
+import os
+import sys
+
+from nestbox_fakes import log_call
+
+ARGS = sys.argv[1:]
+log_call("ip", ARGS)
+NM = os.path.join(os.environ["FAKE_STATE"], "nm")
+IWS = os.path.join(os.environ["FAKE_STATE"], "iw")
+SYSFS = os.environ["FAKE_SYSFS"]
+
+
+def read(path):
+    try:
+        with open(path) as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+def dev_exists(dev):
+    return dev == "wlan0" or os.path.exists(os.path.join(IWS, "if-" + dev))
+
+
+def connected(dev):
+    a = read(os.path.join(NM, "active", dev)).strip()
+    return bool(a) and "mode=ap" not in read(os.path.join(NM, "profiles", a)).splitlines() \
+        and not os.path.exists(os.path.join(IWS, "link-down-" + dev))
+
+
+joined = " %s " % " ".join(ARGS)
+if " link set " in joined:
+    dev = ARGS[2]
+    if not dev_exists(dev):
+        print('Cannot find device "%s"' % dev, file=sys.stderr)
+        sys.exit(1)
+    if ARGS[3:4] == ["address"]:
+        os.makedirs(os.path.join(SYSFS, dev), exist_ok=True)
+        with open(os.path.join(SYSFS, dev, "address"), "w") as f:
+            f.write(ARGS[4] + "\n")
+elif " addr show dev " in joined:
+    dev = ARGS[-1]
+    if connected(dev):
+        print("3: %s    inet 192.168.50.23/24 brd 192.168.50.255 scope global dynamic noprefixroute %s\\"
+              "       valid_lft 3591sec preferred_lft 3591sec" % (dev, dev))
+elif " route show default dev " in joined:
+    if connected(ARGS[-1]):
+        print("default via 192.168.50.1 proto dhcp src 192.168.50.23 metric 600")
+else:
+    print("fake ip: unsupported: " + " ".join(ARGS), file=sys.stderr)
+    sys.exit(1)

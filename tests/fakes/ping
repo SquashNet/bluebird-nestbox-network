@@ -1,0 +1,41 @@
+#!/usr/bin/env python3
+"""Stand-in for ping (iputils), for tests only. Prints replies in the iputils
+format ("64 bytes from IP: icmp_seq=N ttl=64 time=X ms") and the summary.
+  FAKE_PING_LOSS=N   lose every Nth packet (0 = none)
+  FAKE_PING_DOWN=1   no replies at all
+"""
+import os
+import sys
+
+from nestbox_fakes import log_call
+
+ARGS = sys.argv[1:]
+log_call("ping", ARGS)
+count, quiet, host = 4, False, ""
+args = list(ARGS)
+while args:
+    a = args.pop(0)
+    if a == "-c":
+        count = int(args.pop(0))
+    elif a in ("-i", "-W", "-w", "-s", "-I"):
+        args.pop(0)
+    elif a == "-q":
+        quiet = True
+    elif not a.startswith("-"):
+        host = a
+loss = int(os.environ.get("FAKE_PING_LOSS", "0"))
+got = 0
+print("PING %s (%s) 56(84) bytes of data." % (host, host))
+for i in range(1, count + 1):
+    if os.environ.get("FAKE_PING_DOWN") == "1" or (loss > 0 and i % loss == 0):
+        continue
+    got += 1
+    if not quiet:
+        print("64 bytes from %s: icmp_seq=%d ttl=64 time=%d.%d4 ms" % (host, i, 1 + i % 3, i % 10))
+print()
+print("--- %s ping statistics ---" % host)
+print("%d packets transmitted, %d received, %g%% packet loss, time %dms"
+      % (count, got, (count - got) * 100 / count, count * 1000 - 1000))
+if got:
+    print("rtt min/avg/max/mdev = 1.140/2.050/3.940/0.712 ms")
+sys.exit(0 if got else 1)
