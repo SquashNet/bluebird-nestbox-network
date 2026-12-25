@@ -1,6 +1,6 @@
 # Files from the lab
 
-Sila I.'s own files, shared with the team in fall 2026. They are kept as received, apart from what was taken out for privacy: passwords, email addresses, private links, a username, and three sections of the outline. What the code really does is in the [review](../docs/sila-code-review.md).
+Sila I.'s own files, shared with the team in fall 2026. How the lab's cameras work today, and what their code really does, is in the [review](../docs/sila-code-review.md).
 
 | File | What it is |
 | --- | --- |
@@ -12,4 +12,4 @@ Sila I.'s own files, shared with the team in fall 2026. They are kept as receive
 | [stop.service](stop.service), [stop.timer](stop.timer) | Stop the recording at 20:30 |
 | [restart.service](restart.service), [restart.timer](restart.timer) | Restart the Pi at 05:00 |
 
-The guide mentions two documents that anybody can read online: the [PICT camera guide](https://doi.org/10.1111/2041-210X.13618) and SUSE's [guide to systemd timers](https://documentation.suse.com/smart/systems-management/html/systemd-working-with-timers/index.html).
+The words and the code are the lab's own. The pictures are left out, and so is what is private: passwords, email addresses, private links, a username, and three sections of the outline. Notes in square brackets are ours.
