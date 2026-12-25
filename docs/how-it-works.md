@@ -1,6 +1,6 @@
 # How it works
 
-How the cameras get online, and why it is done this way. The battery side has its own page, the [wake circuit](../src/wake-circuit/README.md). The commands are in the [runbook](runbook.md), and the measurements in [results](results/).
+How the cameras get online, and why it is done this way. The battery side has its own page, the [wake circuit](../src/wake-circuit/README.md). The commands are in [get online](get-online.md), and the measurements in [results](results/).
 
 ## The two problems
 
@@ -79,6 +79,6 @@ The relay and the commands together, as in the [final demo](final-demo.md):
 
 ## Uploading video
 
-[rclone](https://rclone.org/) copies files to a cloud account. We used OneDrive first and Dropbox in the demo. Each Pi needs one sign-in ([steps](runbook.md#sign-in-to-the-cloud-account)).
+[rclone](https://rclone.org/) copies files to a cloud account. We used OneDrive first and Dropbox in the demo. Each Pi needs one sign-in ([steps](get-online.md#sign-in-to-the-cloud-account)).
 
 For boxes with no WiFi at all, short status messages over [LoRa](lora.md) are the next step.

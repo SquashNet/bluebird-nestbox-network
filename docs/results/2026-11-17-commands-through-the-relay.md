@@ -26,6 +26,6 @@
 <details>
 <summary><b>Raw output</b></summary>
 
-None was saved. The result is what Koray K. reported that day. The script was [cmdlisten](../../src/cmdlisten), and the steps are in the [runbook](../runbook.md#remote-commands).
+None was saved. The result is what Koray K. reported that day. The script was [cmdlisten](../../src/cmdlisten), and the steps are in the [runbook](../get-online.md#remote-commands).
 
 </details>

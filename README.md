@@ -33,7 +33,9 @@ UConn's IT department approved the relay on December 4, 2026. The relay, a speed
 
 | I want to | Go to |
 | --- | --- |
-| Set up a camera, or run a test | [Runbook](docs/runbook.md) |
+| Set up a camera | [Runbook](docs/runbook.md) |
+| Give it internet, send it commands, upload video | [Get online](docs/get-online.md) |
+| Measure speed, range or battery | [Field tests](docs/field-tests.md) |
 | Understand how it works | [How it works](docs/how-it-works.md) |
 | Show the demo | [Final demo](docs/final-demo.md) |
 | Build the wake circuit | [Wake circuit](src/wake-circuit/README.md) |

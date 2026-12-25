@@ -1,6 +1,6 @@
 # Scripts
 
-Everything here runs on a Raspberry Pi Zero 2 W with Raspberry Pi OS Lite (32-bit). The first lines of each script list its commands. The [runbook](../docs/runbook.md) shows how to install and use them.
+Everything here runs on a Raspberry Pi Zero 2 W with Raspberry Pi OS Lite (32-bit). The first lines of each script list its commands. The [runbook](../docs/runbook.md) shows how to install them, and [get online](../docs/get-online.md) and [field tests](../docs/field-tests.md) how to use them.
 
 | Script | What it does | Runs on |
 | --- | --- | --- |

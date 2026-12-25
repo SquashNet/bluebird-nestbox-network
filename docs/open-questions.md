@@ -30,17 +30,17 @@ Our team has not started on this [goal of the lab](../reference/Project_Outline.
 
 - **Join the parts.** A camera's day should run by itself: wake up, record files of 1 hour, upload, set the alarm, shut down. So far each part runs alone, and no program joins them. An idea from October, never tried on a Pi: turn WiFi on only to upload, every 4 hours, with a random delay so that 50 cameras do not upload at once.
 - **Change the shared login password, and give each Pi's hotspot a password** ([commands](runbook.md#5-give-the-pi-its-own-hotspot)). A camera in the field holds the sign-in for the upload account, and it is registered with UConn under a person's name.
-- **Test every power bank for auto-off** ([steps](runbook.md#power-bank-auto-off)). If a bank turns itself off while the Pi sleeps, nothing can wake the Pi. The lab's bank may do that: "Auto Shut-Off" is one of its [listed features](https://thereviewrewind.com/soaraise-solar-power-bank-48000mah-review) (SOARAISE HI-S029, sold as 48,000 mAh). A bank whose output stays on, by its maker's word: the [Voltaic V50](https://voltaicsystems.com/v50/) ($74, not tested by us).
+- **Test every power bank for auto-off** ([steps](field-tests.md#power-bank-auto-off)). If a bank turns itself off while the Pi sleeps, nothing can wake the Pi. The lab's bank may do that: "Auto Shut-Off" is one of its [listed features](https://thereviewrewind.com/soaraise-solar-power-bank-48000mah-review) (SOARAISE HI-S029, sold as 48,000 mAh). A bank whose output stays on, by its maker's word: the [Voltaic V50](https://voltaicsystems.com/v50/) ($74, not tested by us).
 - **Try the relay's December fixes on a real Pi.** It now follows UConn's WiFi to another channel and comes back after an outage, but only virtual Pis have done that so far.
 
 ## Not measured yet
 
 | What | How |
 | --- | --- |
-| The real size of an hour of video (450 MB is computed) | `cam-sizetest` ([steps](runbook.md#video-file-size)) |
-| How long a power bank runs a camera | `runtime-log` ([steps](runbook.md#battery-runtime)) |
-| WiFi at the cemetery boxes and at the Depot | `wifi-survey` ([steps](runbook.md#wifi-at-a-box)). At the Depot, start with boxes 11 and 87 (2025), 42, 48 and 62 (2022) and 85 (2023). Every other box there is within 370 m of one of them (computed) |
-| Upload speed with several cameras at once | `uploadtest` ([steps](runbook.md#upload-speed)) |
+| The real size of an hour of video (450 MB is computed) | `cam-sizetest` ([steps](field-tests.md#video-file-size)) |
+| How long a power bank runs a camera | `runtime-log` ([steps](field-tests.md#battery-runtime)) |
+| WiFi at the cemetery boxes and at the Depot | `wifi-survey` ([steps](field-tests.md#wifi-at-a-box)). At the Depot, start with boxes 11 and 87 (2025), 42, 48 and 62 (2022) and 85 (2023). Every other box there is within 370 m of one of them (computed) |
+| Upload speed with several cameras at once | `uploadtest` ([steps](field-tests.md#upload-speed)) |
 | Current of the Pi while idle, recording and uploading | A USB power meter |
 | How far two LoRa boards reach between boxes | `loralink` ([test plan](lora.md#test-plan)) |
 

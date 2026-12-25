@@ -1,6 +1,6 @@
 # Test results
 
-Every test here ran on real Raspberry Pis. The steps to repeat them are in the [runbook](../runbook.md).
+Every test here ran on real Raspberry Pis. To repeat them, see [relay and commands](../get-online.md) and [field tests](../field-tests.md).
 
 | Date (2026) | Question | Answer | Details |
 | --- | --- | --- | --- |

@@ -9,7 +9,7 @@ Start it as a background service, with a random topic and this Pi's hotspot prof
   H=$(nmcli -g GENERAL.CONNECTION device show wlan0 | head -n 1); echo "$H"
   sudo systemd-run --unit=cmdlisten /usr/local/bin/cmdlisten "$T" "$H"
 Commands: ping, status, home (back to the hotspot), shutdown. Anything else is ignored.
-It doesn't come back after a reboot. How to use it: docs/runbook.md
+It doesn't come back after a reboot. How to use it: docs/get-online.md
 """
 
 import socket
