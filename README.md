@@ -11,6 +11,8 @@ Dr. Sarah K.'s lab studies the parasites in bluebird nests: blowflies, fleas and
 1. **Film the nests, and check on them from afar.** The cameras should record all the time, to study behavior.
 2. **Find the flies.** A model should detect when a fly enters the nest. Less than 5% of the video has flies, and only that part is studied.
 
+Today each camera works alone: people change the batteries and copy the video from the memory cards by hand ([the lab's setup today](docs/sila-code-review.md#the-labs-setup-today)).
+
 The lab needs 50 cameras in the boxes by April 20, 2027. In fall 2026, our team worked on the first goal: battery life and internet. The second goal comes in spring 2027.
 
 This is senior design project 43 at UConn (CSE 4939W), "Networked Access and Processing of Videos for Studying Host-Parasite Interactions for Birds".
